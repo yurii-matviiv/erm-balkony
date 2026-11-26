@@ -25,6 +25,14 @@ abstract class AbstractSyncMapper implements SyncMapper
     protected string $oldPrimaryKey = 'id';
 
     /**
+     * «Швидкий» режим (run(true)) синхронізує лише останні N рядків за первинним
+     * ключем старої таблиці. У старих таблицях здебільшого немає поля «дата зміни»,
+     * тому «останні зміни» = нещодавно створені/редаговані записи (активні ліди,
+     * замовлення, платежі). Старі записи охоплює повний режим (раз на добу й кнопкою).
+     */
+    protected int $quickRows = 500;
+
+    /**
      * Turns one row read from the old table (as a plain array) into the
      * array of column => value that should be written to the new table.
      * Must NOT include "legacy_id" — that is added automatically.
@@ -161,13 +169,27 @@ abstract class AbstractSyncMapper implements SyncMapper
      * This reads the legacy table in chunks to avoid loading everything
      * (e.g. all candidates/orders) into memory at once.
      */
-    public function run(): array
+    public function run(bool $quick = false): array
     {
         $created = 0;
         $updated = 0;
         $skipped = 0;
 
-        $this->legacyQuery()
+        $query = $this->legacyQuery();
+
+        if ($quick) {
+            $threshold = $this->legacyQuery()
+                ->orderByDesc($this->oldPrimaryKey)
+                ->offset($this->quickRows - 1)
+                ->limit(1)
+                ->value($this->oldPrimaryKey);
+
+            if ($threshold !== null) {
+                $query->where($this->oldPrimaryKey, '>=', $threshold);
+            }
+        }
+
+        $query
             ->orderBy($this->oldPrimaryKey)
             ->chunkById(200, function ($oldRows) use (&$created, &$updated, &$skipped) {
                 foreach ($oldRows as $oldRow) {

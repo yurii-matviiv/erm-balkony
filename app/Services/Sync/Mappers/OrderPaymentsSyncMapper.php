@@ -26,6 +26,8 @@ use Illuminate\Support\Facades\DB;
  */
 class OrderPaymentsSyncMapper extends AbstractSyncMapper
 {
+    protected int $quickRows = 1500;
+
     public function key(): string
     {
         return 'order_payments';

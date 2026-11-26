@@ -39,7 +39,9 @@ use Illuminate\Console\Command;
 class SyncFromLegacy extends Command
 {
     protected $signature = 'sync:legacy
-                            {--scheduled : Exit silently if auto-sync is disabled}';
+                            {--scheduled : Exit silently if auto-sync is disabled}
+                            {--quick : Sync only the latest rows of each table}
+                            {--full : Sync every row (default for manual runs)}';
 
     protected $description = 'Sync all legacy-DB tables into the new DB via registered SyncMappers';
 
@@ -73,6 +75,15 @@ class SyncFromLegacy extends Command
             }
         }
 
+        // Швидкий режим: за розкладом — лише останні рядки; повний — раз на добу
+        // (щоб зміни в старих записах теж доїхали) і при ручному запуску без --quick.
+        $quick = (bool) $this->option('quick');
+        if ($this->option('scheduled') && ! $this->option('full')) {
+            $lastFull = AppSetting::get('sync_last_full_at');
+            $quick = $lastFull !== null && \Carbon\Carbon::parse($lastFull)->diffInHours(now()) < 24;
+        }
+        $this->info($quick ? 'Режим: швидкий (останні зміни)' : 'Режим: повний');
+
         $mappers = SyncMapperRegistry::all();
 
         if (empty($mappers)) {
@@ -89,7 +100,7 @@ class SyncFromLegacy extends Command
             $this->info("→ {$label}");
 
             try {
-                $result = $mapper->run();
+                $result = $mapper->run($quick);
 
                 $totalCreated += $result['created'];
                 $totalUpdated += $result['updated'];
@@ -108,6 +119,9 @@ class SyncFromLegacy extends Command
 
         // Persist the timestamp so the UI can show "last synced X ago".
         AppSetting::set('sync_last_run_at', now()->toIso8601String());
+        if (! $quick) {
+            AppSetting::set('sync_last_full_at', now()->toIso8601String());
+        }
 
         return self::SUCCESS;
     }

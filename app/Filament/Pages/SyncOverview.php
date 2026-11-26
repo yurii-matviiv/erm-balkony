@@ -69,6 +69,94 @@ class SyncOverview extends Page implements HasTable
         return "Джерело: {$c['username']}@{$c['host']} / {$c['database']} (лише читання).";
     }
 
+    private function syncAction(string $name, bool $quick): Action
+    {
+        return Action::make($name)
+                ->label($quick ? 'Синхронізувати останні зміни' : 'Синхронізувати все зараз')
+                ->icon('heroicon-o-arrow-path')
+                ->color($quick ? 'success' : 'primary')
+                ->requiresConfirmation()
+                ->modalHeading($quick ? 'Синхронізувати останні зміни?' : 'Запустити повну синхронізацію?')
+                ->modalDescription($quick ? 'Лише останні записи кожної таблиці. Швидко.' : 'Всі таблиці будуть синхронізовані зі старої БД. Це може зайняти кілька хвилин.')
+                ->modalSubmitActionLabel('Запустити')
+                ->action(function () use ($quick) {
+                    // Локально .env навмисно вказує на стару копію БД, а жива база
+                    // підключається лише скриптом run-sync.ps1 (пароль з ro.pwd).
+                    // Тому на ПК кнопка запускає саме цей скрипт — ту саму справжню
+                    // синхронізацію, що й задача Windows.
+                    $script = base_path('scripts/local-sync/run-sync.ps1');
+                    if (PHP_OS_FAMILY === 'Windows'
+                        && config('database.connections.legacy.host') === '127.0.0.1'
+                        && is_file($script)) {
+                        $process = new \Symfony\Component\Process\Process(
+                            ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, ...($quick ? ['-Force', '-Quick'] : ['-Force'])],
+                            base_path()
+                        );
+                        $process->setTimeout(1800);
+                        // PowerShell 5 падає з помилкою 8009001d, якщо з PHP-процесу
+                        // йому не передати системні змінні середовища Windows.
+                        $env = [];
+                        foreach (array_merge($_SERVER, $_ENV, getenv() ?: []) as $k => $v) {
+                            if (is_string($v) && is_string($k)) {
+                                $env[$k] = $v;
+                            }
+                        }
+                        $env['SystemRoot'] = $env['SystemRoot'] ?? ($env['SYSTEMROOT'] ?? 'C:\\Windows');
+                        $env['windir']     = $env['windir'] ?? $env['SystemRoot'];
+                        $process->setEnv($env);
+                        $process->run();
+                        $out = $process->getOutput() . $process->getErrorOutput();
+                        // Вивід PowerShell може бути в UTF-16 — приводимо до UTF-8.
+                        if (str_contains($out, "\0")) {
+                            $out = mb_convert_encoding($out, 'UTF-8', 'UTF-16LE');
+                        }
+                        $out = trim($out);
+
+                        Notification::make()
+                            ->title($process->isSuccessful() && str_contains($out, 'Done.')
+                                ? 'Синхронізацію з живої БД завершено'
+                                : 'Синхронізація з живої БД не вдалась')
+                            ->body(mb_substr($out, -600))
+                            ->color($process->isSuccessful() && str_contains($out, 'Done.') ? 'success' : 'danger')
+                            ->send();
+
+                        return;
+                    }
+
+                    $totalCreated = 0;
+                    $totalUpdated = 0;
+                    $totalSkipped = 0;
+                    $failed       = 0;
+
+                    foreach (SyncMapperRegistry::all() as $mapper) {
+                        try {
+                            $result        = $mapper->run($quick);
+                            $totalCreated += $result['created'];
+                            $totalUpdated += $result['updated'];
+                            $totalSkipped += $result['skipped'];
+                        } catch (\Throwable) {
+                            $failed++;
+                        }
+                    }
+
+                    AppSetting::set('sync_last_run_at', now()->toIso8601String());
+                    if (! $quick) {
+                        AppSetting::set('sync_last_full_at', now()->toIso8601String());
+                    }
+
+                    Notification::make()
+                        ->title('Синхронізацію завершено')
+                        ->body(implode(' · ', array_filter([
+                            "Додано: {$totalCreated}",
+                            "Оновлено: {$totalUpdated}",
+                            $totalSkipped ? "Пропущено: {$totalSkipped}" : null,
+                            $failed ? "Помилок: {$failed}" : null,
+                        ])))
+                        ->color($failed ? 'warning' : 'success')
+                        ->send();
+                });
+    }
+
     protected function getHeaderActions(): array
     {
         $lastRun     = AppSetting::get('sync_last_run_at');
@@ -157,44 +245,8 @@ class SyncOverview extends Page implements HasTable
                 }),
 
             // ── Синхронізувати все зараз ───────────────────
-            Action::make('sync_all_now')
-                ->label('Синхронізувати все зараз')
-                ->icon('heroicon-o-arrow-path')
-                ->color('primary')
-                ->requiresConfirmation()
-                ->modalHeading('Запустити повну синхронізацію?')
-                ->modalDescription('Всі таблиці будуть синхронізовані зі старої БД. Це може зайняти кілька хвилин.')
-                ->modalSubmitActionLabel('Запустити')
-                ->action(function () {
-                    $totalCreated = 0;
-                    $totalUpdated = 0;
-                    $totalSkipped = 0;
-                    $failed       = 0;
-
-                    foreach (SyncMapperRegistry::all() as $mapper) {
-                        try {
-                            $result        = $mapper->run();
-                            $totalCreated += $result['created'];
-                            $totalUpdated += $result['updated'];
-                            $totalSkipped += $result['skipped'];
-                        } catch (\Throwable) {
-                            $failed++;
-                        }
-                    }
-
-                    AppSetting::set('sync_last_run_at', now()->toIso8601String());
-
-                    Notification::make()
-                        ->title('Синхронізацію завершено')
-                        ->body(implode(' · ', array_filter([
-                            "Додано: {$totalCreated}",
-                            "Оновлено: {$totalUpdated}",
-                            $totalSkipped ? "Пропущено: {$totalSkipped}" : null,
-                            $failed ? "Помилок: {$failed}" : null,
-                        ])))
-                        ->color($failed ? 'warning' : 'success')
-                        ->send();
-                }),
+            $this->syncAction('sync_quick_now', true),
+            $this->syncAction('sync_all_now', false),
         ];
     }
 

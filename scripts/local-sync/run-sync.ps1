@@ -9,7 +9,7 @@
 # It runs ONLY sync:legacy, NOT the whole `schedule:run`: the local DB holds production data, and the rest of the schedule
 # (conversions:run, reminders:dispatch, audience:run ...) would send real conversions to Google and real push from this PC.
 # Docs: docs/arch/sync-legacy.md ("Single sync method").
-param([switch]$Force)
+param([switch]$Force, [switch]$Quick)
 $ErrorActionPreference = 'Stop'
 $project = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $php = Get-ChildItem 'D:\laragon\bin\php' -Directory | Where-Object { $_.Name -like 'php-8*' } |
@@ -24,7 +24,7 @@ $env:LEGACY_DB_USERNAME = 'balkonio_ro'
 $env:LEGACY_DB_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
 Set-Location $project
 try {
-    if ($Force) { $out = & $phpExe artisan sync:legacy 2>&1 | Out-String } else { $out = & $phpExe artisan sync:legacy --scheduled 2>&1 | Out-String }
+    if ($Force -and $Quick) { $out = & $phpExe artisan sync:legacy --quick 2>&1 | Out-String } elseif ($Force) { $out = & $phpExe artisan sync:legacy 2>&1 | Out-String } else { $out = & $phpExe artisan sync:legacy --scheduled 2>&1 | Out-String }
 } finally {
     Remove-Item Env:\LEGACY_DB_PASSWORD -ErrorAction SilentlyContinue
 }

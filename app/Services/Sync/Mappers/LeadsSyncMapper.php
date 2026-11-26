@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\DB;
  */
 class LeadsSyncMapper extends AbstractSyncMapper
 {
+    protected int $quickRows = 1000;
+
     /**
      * @var array<string, string>
      */
