@@ -18,6 +18,7 @@ class ConversionDispatcher
         private ConversionPlanner $planner,
         private DataManagerApiService $api,
         private UserDataBuilder $userData,
+        private ClickIdResolver $clickIds,
     ) {}
 
     /**
@@ -25,7 +26,7 @@ class ConversionDispatcher
      */
     public function dispatchDue(string $mode): array
     {
-        $stats = ['sent' => 0, 'validated' => 0, 'cancelled' => 0, 'failed' => 0, 'retry' => 0];
+        $stats = ['sent' => 0, 'validated' => 0, 'cancelled' => 0, 'failed' => 0, 'retry' => 0, 'held' => 0, 'gclid_added' => 0];
 
         $account = $this->api->activeAccount();
 
@@ -47,6 +48,7 @@ class ConversionDispatcher
             ->get();
 
         $ready = [];
+        $binotelCheck = ConversionSettings::binotelCheck();
 
         foreach ($due as $row) {
             if (! $this->stillValid($row)) {
@@ -54,6 +56,23 @@ class ConversionDispatcher
                 $stats['cancelled']++;
 
                 continue;
+            }
+
+            // Where does the click id come from? The lead may have got a gclid while the row was
+            // waiting in the buffer, or it can be found in the client's other leads / Binotel.
+            // A qualified call lead without a gclid is held (send_after moves) until 23:00 Kyiv.
+            $lead = Lead::with(['marketingData', 'client'])->find($row->lead_id);
+            $decision = $lead ? $this->clickIds->resolve($row, $lead, $binotelCheck) : ['send' => true, 'fields' => []];
+            $row->update($decision['fields']);
+
+            if (! $decision['send']) {
+                $stats['held']++;
+
+                continue;
+            }
+
+            if (in_array($row->click_source, [ClickIdResolver::SRC_BINOTEL, ClickIdResolver::SRC_CLIENT_LEAD], true)) {
+                $stats['gclid_added']++;
             }
 
             $ready[$row->conversion_action_id][] = $row;

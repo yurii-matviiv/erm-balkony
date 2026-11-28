@@ -4,12 +4,16 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\ConversionOutboxResource\Pages\ListConversionOutbox;
 use App\Models\ConversionOutbox;
+use App\Services\Conversions\ClickIdResolver;
+use App\Services\Conversions\ConversionSettings;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Illuminate\Database\Eloquent\Builder;
 use Filament\Tables\Table;
 
 /**
@@ -55,6 +59,20 @@ class ConversionOutboxResource extends Resource
         ];
     }
 
+    /**
+     * @return array<string, string>
+     */
+    public static function clickSourceLabels(): array
+    {
+        return [
+            ClickIdResolver::SRC_LEAD => 'gclid з заявки',
+            ClickIdResolver::SRC_LEAD_LATE => 'gclid з\'явився за час буфера',
+            ClickIdResolver::SRC_CLIENT_LEAD => 'gclid іншої заявки клієнта',
+            ClickIdResolver::SRC_BINOTEL => 'gclid з Binotel',
+            ClickIdResolver::SRC_HASH_ONLY => 'без gclid (телефон/email)',
+        ];
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -89,6 +107,30 @@ class ConversionOutboxResource extends Resource
                         default => 'gray',
                     }),
 
+                TextColumn::make('click_source')
+                    ->label('Як ідентифікуємо')
+                    ->badge()
+                    ->placeholder('ще не визначено')
+                    ->formatStateUsing(fn (?string $state): string => static::clickSourceLabels()[$state] ?? (string) $state)
+                    ->color(fn (?string $state): string => match ($state) {
+                        ClickIdResolver::SRC_HASH_ONLY => 'warning',
+                        ClickIdResolver::SRC_BINOTEL, ClickIdResolver::SRC_CLIENT_LEAD, ClickIdResolver::SRC_LEAD_LATE => 'success',
+                        ClickIdResolver::SRC_LEAD => 'info',
+                        default => 'gray',
+                    }),
+
+                TextColumn::make('click_id')->label('gclid')->limit(14)->tooltip(fn (ConversionOutbox $record): ?string => $record->click_id)
+                    ->copyable()->copyableState(fn (ConversionOutbox $record): ?string => $record->click_id)->placeholder('—')->toggleable(),
+
+                TextColumn::make('gclid_note')->label('Звірка gclid')->wrap()->limit(70)
+                    ->tooltip(fn (ConversionOutbox $record): ?string => $record->gclid_note)->placeholder('—'),
+
+                TextColumn::make('gclid_check_attempts')->label('Звірок')->placeholder('0')->toggleable(),
+
+                TextColumn::make('gclid_deadline_at')->label('Чекаємо до')->dateTime('d.m.Y H:i')->placeholder('—')->toggleable(),
+
+                TextColumn::make('resend_reason')->label('Повторна відправка')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('skip_reason')->label('Причина')->placeholder('—')->toggleable(),
 
                 TextColumn::make('value')->label('Вага, грн')->numeric(0)->sortable(),
@@ -104,6 +146,16 @@ class ConversionOutboxResource extends Resource
                 TextColumn::make('last_error')->label('Помилка')->limit(60)->tooltip(fn (ConversionOutbox $record): ?string => $record->last_error)->placeholder('—'),
             ])
             ->filters([
+                SelectFilter::make('click_source')->label('Як ідентифікуємо')->options(static::clickSourceLabels()),
+                Filter::make('waiting_gclid')
+                    ->label('Чекають на gclid')
+                    ->query(fn (Builder $query): Builder => $query
+                        ->where('status', ConversionOutbox::STATUS_PENDING)
+                        ->whereNotNull('gclid_deadline_at')
+                        ->where('gclid_deadline_at', '>', now())),
+                Filter::make('no_gclid')
+                    ->label('Без gclid')
+                    ->query(fn (Builder $query): Builder => $query->where(fn (Builder $q) => $q->whereNull('click_id')->orWhere('click_id', ''))),
                 SelectFilter::make('status')->label('Статус')->options(static::statusLabels()),
                 SelectFilter::make('kind')->label('Тип')->options([
                     ConversionOutbox::KIND_QUALIFIED => 'Кваліфікована заявка',
@@ -111,6 +163,19 @@ class ConversionOutboxResource extends Resource
                 ]),
             ])
             ->recordActions([
+                Action::make('check_gclid')
+                    ->label('Перевірити gclid зараз')
+                    ->icon('heroicon-o-magnifying-glass')
+                    ->color('info')
+                    ->visible(fn (ConversionOutbox $record): bool => $record->status === ConversionOutbox::STATUS_PENDING
+                        && ConversionSettings::binotelCheck())
+                    ->action(function (ConversionOutbox $record): void {
+                        // Pull the row into the next run: it is re-resolved by the dispatcher
+                        // (lead -> client's leads -> Binotel) and sent or held again.
+                        $record->update(['send_after' => now(), 'gclid_deadline_at' => $record->gclid_deadline_at]);
+                        Notification::make()->title('Буде перевірено при найближчому запуску')->body('Натисніть «Запустити зараз», щоб не чекати 15 хвилин.')->success()->send();
+                    }),
+
                 Action::make('cancel')
                     ->label('Не відправляти')
                     ->icon('heroicon-o-x-circle')

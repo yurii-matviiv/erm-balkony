@@ -283,14 +283,23 @@ class LeadsSyncMapper extends AbstractSyncMapper
             Lead::find($newId)?->serviceTypes()->syncWithoutDetaching($serviceTypeIds);
         }
 
+        // A gclid/utm written by the pre-send Binotel check (ClickIdResolver) must survive the
+        // sync: the old CRM row may still have them empty, so keep the existing non-empty value.
+        $kept = (array) (DB::table('lead_marketing_data')->where('lead_id', $newId)->first(
+            ['gclid', 'gbraid', 'wbraid', 'utm_url', 'utm_source', 'utm_campaign', 'utm_medium', 'utm_term', 'utm_content']
+        ) ?? []);
+        $legacyOrKept = static function (?string $legacy, string $col) use ($kept): ?string {
+            return ($legacy !== null && $legacy !== '') ? $legacy : (($kept[$col] ?? '') !== '' ? $kept[$col] : $legacy);
+        };
+
         DB::table('lead_marketing_data')->upsert([[
             'lead_id' => $newId,
-            'utm_url' => $oldRow['utm_url'] ?? null,
-            'utm_source' => $oldRow['utm_source'] ?? null,
-            'utm_campaign' => $oldRow['utm_campaign'] ?? null,
-            'utm_medium' => $oldRow['utm_medium'] ?? null,
-            'utm_term' => $oldRow['utm_term'] ?? null,
-            'utm_content' => $oldRow['utm_content'] ?? null,
+            'utm_url' => $legacyOrKept($oldRow['utm_url'] ?? null, 'utm_url'),
+            'utm_source' => $legacyOrKept($oldRow['utm_source'] ?? null, 'utm_source'),
+            'utm_campaign' => $legacyOrKept($oldRow['utm_campaign'] ?? null, 'utm_campaign'),
+            'utm_medium' => $legacyOrKept($oldRow['utm_medium'] ?? null, 'utm_medium'),
+            'utm_term' => $legacyOrKept($oldRow['utm_term'] ?? null, 'utm_term'),
+            'utm_content' => $legacyOrKept($oldRow['utm_content'] ?? null, 'utm_content'),
             'utm_group' => $oldRow['utm_group'] ?? null,
             'utm_asset_group' => $oldRow['utm_asset_group'] ?? null,
             'site_source' => $oldRow['site_source'] ?? null,
@@ -300,9 +309,9 @@ class LeadsSyncMapper extends AbstractSyncMapper
             'ip_address' => $oldRow['ip_address'] ?? null,
             'user_fingerprint' => $oldRow['user_fingerprint'] ?? null,
             'client_cookie_id' => $oldRow['client_cookie_id'] ?? null,
-            'gclid' => $oldRow['gclid'] ?? $oldRow['gdid'] ?? null,
-            'gbraid' => $oldRow['gbraid'] ?? null,
-            'wbraid' => $oldRow['wbraid'] ?? null,
+            'gclid' => $legacyOrKept($oldRow['gclid'] ?? $oldRow['gdid'] ?? null, 'gclid'),
+            'gbraid' => $legacyOrKept($oldRow['gbraid'] ?? null, 'gbraid'),
+            'wbraid' => $legacyOrKept($oldRow['wbraid'] ?? null, 'wbraid'),
             'referrer' => $oldRow['referrer'] ?? null,
             'referral_1' => $oldRow['referral_1'] ?? null,
             'referral_2' => $oldRow['referral_2'] ?? null,

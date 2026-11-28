@@ -25,7 +25,7 @@ cron (раз на хвилину)  →  php artisan schedule:run  →  routes/co
 | Команда | Розклад | Примітка |
 |---|---|---|
 | `sync:legacy --scheduled` | кожні 5 хв | виходить одразу, якщо автосинк вимкнено тумблером; пише heartbeat `sync_scheduler_tick_at` (сторінка синхронізації червоніє, якщо його нема понад 15 хв). Локально його запускає завдання Windows, див. `docs/arch/sync-legacy.md` |
-| `conversions:run` | кожні 15 хв | виходить одразу, поки mode = off |
+| `conversions:run` | кожні 15 хв | виходить одразу, поки mode = off; перед відправкою звіряє gclid (Binotel/інші заявки клієнта), кваліфіковані дзвінки без gclid чекають до 23:00 Kyiv |
 | `audience:run` | щодня 03:22 | Customer Match |
 | `ads:sync-stats` | щодня 04:10 | статистика Google Ads |
 | `reminders:dispatch` | щохвилини | push-нагадування менеджерам, у т.ч. про заміри (див. нижче) |

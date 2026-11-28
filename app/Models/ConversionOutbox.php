@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'lead_id', 'order_id', 'kind', 'transaction_id', 'click_id_type', 'click_id', 'conversion_action_id',
     'value', 'currency', 'event_time', 'lead_state', 'status', 'skip_reason', 'send_after', 'attempts',
     'validated_at', 'sent_at', 'confirmed_at', 'google_request_id', 'last_error',
+    'click_source', 'gclid_checked_at', 'gclid_check_attempts', 'gclid_deadline_at', 'gclid_note', 'resend_reason', 'resent_at',
 ])]
 class ConversionOutbox extends Model
 {
@@ -40,6 +41,9 @@ class ConversionOutbox extends Model
         'validated_at' => 'datetime',
         'sent_at' => 'datetime',
         'confirmed_at' => 'datetime',
+        'gclid_checked_at' => 'datetime',
+        'gclid_deadline_at' => 'datetime',
+        'resent_at' => 'datetime',
     ];
 
     public function lead(): BelongsTo

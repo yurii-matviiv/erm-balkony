@@ -42,6 +42,19 @@ return [
         'Балкон під ключ' => 20900,
     ],
 
+    // Pre-send gclid check (ClickIdResolver). Switch on/off: app_settings.conversions_binotel_check.
+    'gclid_check' => [
+        // Qualified leads with these lead.source wait for a late gclid; others are checked once and sent.
+        'wait_sources' => ['call'],
+        // Hour (Kyiv time) when waiting ends and the event is sent anyway (hashed phone/email only).
+        'deadline_hour' => 23,
+        // How often a waiting row is re-checked in Binotel (the scheduler runs every 15 minutes).
+        'recheck_minutes' => 60,
+        // Window around the lead's creation time in which a Binotel call counts as "its" call.
+        'days_before' => 3,
+        'hours_after' => 48,
+    ],
+
     'batch_size' => 200,
     'max_attempts' => 5,
 

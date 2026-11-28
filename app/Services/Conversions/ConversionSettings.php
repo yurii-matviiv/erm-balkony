@@ -38,6 +38,20 @@ class ConversionSettings
         AppSetting::set('conversions_buffer_minutes', max(0, $minutes));
     }
 
+    /**
+     * Check Binotel call tracking for a gclid before sending (and let qualified call leads
+     * wait for it until 23:00 Kyiv time). On by default; switch: "Конверсії Google Ads → Режим".
+     */
+    public static function binotelCheck(): bool
+    {
+        return (bool) (int) AppSetting::get('conversions_binotel_check', 1);
+    }
+
+    public static function setBinotelCheck(bool $enabled): void
+    {
+        AppSetting::set('conversions_binotel_check', $enabled ? 1 : 0);
+    }
+
     public static function baselineAt(): ?string
     {
         $value = AppSetting::get('conversions_baseline_at');
