@@ -11,8 +11,8 @@ use Illuminate\Console\Command;
 /**
  * One-off catch-up: conversions that were already sent WITHOUT a click id (hashed phone/email only)
  * but whose gclid can be found now (the lead got it later, another lead of the same client has it,
- * or Binotel call tracking has it). Each match is queued again as a NEW outbox row with a "-g"
- * transaction id (Google would drop a repeat of the old id) and goes through the normal
+ * or Binotel call tracking has it). Each match puts its outbox row back into the queue with a "-g"
+ * transaction id (one row per lead+kind is unique) (Google would drop a repeat of the old id) and goes through the normal
  * buffer -> dispatcher -> Google pipeline, i.e. it respects the mode (off/validate/live).
  *
  * Dry run by default: prints what would be queued. Nothing is written without --apply.
@@ -44,7 +44,7 @@ class ConversionsBackfillGclid extends Command
         foreach ($rows as $row) {
             $newTx = $row->transaction_id.'-g';
 
-            if (ConversionOutbox::where('transaction_id', $newTx)->exists()) {
+            if (str_ends_with($row->transaction_id, '-g')) {
                 continue; // already re-queued
             }
 
@@ -62,13 +62,15 @@ class ConversionsBackfillGclid extends Command
             } elseif ($row->kind === ConversionOutbox::KIND_SALE && ($other = $resolver->clientLeadWithGclid($lead, $row->event_time))) {
                 [$gclid, $source] = [$other->marketingData->gclid, ClickIdResolver::SRC_CLIENT_LEAD];
             } elseif ($call = $this->binotel($resolver, $lead)) {
-                $gclid = $call['gclid'];
-                $source = ClickIdResolver::SRC_BINOTEL;
+                if (! LeadMarketingData::where('gclid', $call['gclid'])->where('lead_id', '!=', $lead->id)->exists()) {
+                    $gclid = $call['gclid'];
+                    $source = ClickIdResolver::SRC_BINOTEL;
 
-                if ($apply && ! LeadMarketingData::where('gclid', $gclid)->where('lead_id', '!=', $lead->id)->exists()) {
-                    $data = LeadMarketingData::firstOrNew(['lead_id' => $lead->id]);
-                    $data->gclid = $gclid;
-                    $data->save();
+                    if ($apply) {
+                        $data = LeadMarketingData::firstOrNew(['lead_id' => $lead->id]);
+                        $data->gclid = $gclid;
+                        $data->save();
+                    }
                 }
             }
 
@@ -82,22 +84,23 @@ class ConversionsBackfillGclid extends Command
             $this->line(sprintf('#%d lead %d %s -> %s (%s)', $row->id, $row->lead_id, $row->kind, substr($gclid, 0, 12).'…', $source));
 
             if ($apply && ($limit === 0 || $queued < $limit)) {
-                ConversionOutbox::create([
-                    'lead_id' => $row->lead_id,
-                    'order_id' => $row->order_id,
-                    'kind' => $row->kind,
+                // One outbox row per (lead, kind) is enforced by a unique index, so the existing row
+                // is put back into the queue with the click id and a new transaction id.
+                $row->update([
                     'transaction_id' => $newTx,
                     'click_id_type' => 'gclid',
                     'click_id' => $gclid,
                     'click_source' => $source,
-                    'conversion_action_id' => $row->conversion_action_id,
-                    'value' => $row->value,
-                    'currency' => $row->currency,
-                    'event_time' => $row->event_time,
-                    'lead_state' => $row->lead_state,
                     'status' => ConversionOutbox::STATUS_PENDING,
+                    'skip_reason' => null,
                     'send_after' => now(),
                     'attempts' => 0,
+                    'last_error' => null,
+                    'google_request_id' => null,
+                    'validated_at' => null,
+                    'sent_at' => null,
+                    'confirmed_at' => null,
+                    'gclid_note' => null,
                     'resend_reason' => 'gclid_backfill',
                     'resent_at' => now(),
                 ]);
