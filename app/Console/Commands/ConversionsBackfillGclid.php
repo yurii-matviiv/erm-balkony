@@ -19,7 +19,7 @@ use Illuminate\Console\Command;
  */
 class ConversionsBackfillGclid extends Command
 {
-    protected $signature = 'conversions:backfill-gclid {--apply : actually queue the rows (default: dry run)} {--days=90 : lookback, Google accepts clicks up to 90 days old} {--limit=0 : max rows to queue (0 = no limit)}';
+    protected $signature = 'conversions:backfill-gclid {--apply : actually queue the rows (default: dry run)} {--days=90 : lookback, Google accepts clicks up to 90 days old} {--limit=0 : max rows to queue (0 = no limit)} {--no-binotel : do not query Binotel (fast: only the lead and the client other leads)}';
 
     protected $description = 'Re-queue already sent conversions that had no gclid, when a gclid can be found now (dry run by default)';
 
@@ -42,6 +42,10 @@ class ConversionsBackfillGclid extends Command
         $none = 0;
 
         foreach ($rows as $row) {
+            if ($apply && $limit > 0 && $queued >= $limit) {
+                break;
+            }
+
             $newTx = $row->transaction_id.'-g';
 
             if (str_ends_with($row->transaction_id, '-g')) {
@@ -122,7 +126,7 @@ class ConversionsBackfillGclid extends Command
      */
     private function binotel(ClickIdResolver $resolver, Lead $lead): ?array
     {
-        if (! \App\Services\Conversions\ConversionSettings::binotelCheck()) {
+        if ($this->option('no-binotel') || ! \App\Services\Conversions\ConversionSettings::binotelCheck()) {
             return null;
         }
 
