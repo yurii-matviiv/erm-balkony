@@ -88,12 +88,19 @@ class ConversionOutboxResource extends Resource
                     ->color(fn (string $state): string => $state === 'sale' ? 'success' : 'info'),
 
                 TextColumn::make('lead_id')
-                    ->label('Заявка')
+                    ->label('Заявка (пошук: № заявки або № рядка)')
                     ->formatStateUsing(fn ($state): string => '#'.$state)
                     ->url(fn (ConversionOutbox $record): ?string => class_exists(LeadResource::class)
                         ? LeadResource::getUrl('edit', ['record' => $record->lead_id])
                         : null)
-                    ->searchable(),
+                    // Exact match by lead number OR row number (#): "720" must not find lead 16720.
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $search = ltrim(trim($search), '#');
+
+                        return ctype_digit($search)
+                            ? $query->where(fn (Builder $q) => $q->where('lead_id', (int) $search)->orWhere('id', (int) $search))
+                            : $query->where('transaction_id', 'like', '%'.$search.'%');
+                    }),
 
                 TextColumn::make('status')
                     ->label('Статус')
