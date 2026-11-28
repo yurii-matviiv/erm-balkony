@@ -29,7 +29,7 @@ class ListConversionOutbox extends ListRecords
         $startOfToday = now('Europe/Kyiv')->startOfDay()->utc();
 
         $sentToday = fn (): int => ConversionOutbox::query()->where('sent_at', '>=', $startOfToday)->count();
-        $resent = fn (): int => ConversionOutbox::query()->whereNotNull('resend_reason')
+        $resent = fn (): int => ConversionOutbox::query()->where('resend_reason', 'gclid_backfill')
             ->whereIn('status', [ConversionOutbox::STATUS_SENT, ConversionOutbox::STATUS_CONFIRMED])->count();
 
         return [
@@ -41,7 +41,7 @@ class ListConversionOutbox extends ListRecords
             'resent' => Tab::make('Дослані з gclid (надіслано)')
                 ->icon('heroicon-o-arrow-path')
                 ->badge($resent())
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNotNull('resend_reason')),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('resend_reason', 'gclid_backfill')),
         ];
     }
 
