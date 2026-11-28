@@ -11,11 +11,38 @@ use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Artisan;
 
 class ListConversionOutbox extends ListRecords
 {
     protected static string $resource = ConversionOutboxResource::class;
+
+    /**
+     * Quick views: everything / what was sent today (Kyiv day) / what was re-sent with a found gclid.
+     *
+     * @return array<string, Tab>
+     */
+    public function getTabs(): array
+    {
+        $startOfToday = now('Europe/Kyiv')->startOfDay()->utc();
+
+        $sentToday = fn (): int => ConversionOutbox::query()->where('sent_at', '>=', $startOfToday)->count();
+        $resent = fn (): int => ConversionOutbox::query()->whereNotNull('resend_reason')->count();
+
+        return [
+            'all' => Tab::make('Усі'),
+            'sent_today' => Tab::make('Відправлені сьогодні')
+                ->icon('heroicon-o-paper-airplane')
+                ->badge($sentToday())
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('sent_at', '>=', $startOfToday)->orderByDesc('sent_at')),
+            'resent' => Tab::make('Дослані з gclid')
+                ->icon('heroicon-o-arrow-path')
+                ->badge($resent())
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNotNull('resend_reason')),
+        ];
+    }
 
     public function getSubheading(): ?string
     {

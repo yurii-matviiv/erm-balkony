@@ -144,6 +144,8 @@ class ConversionOutboxResource extends Resource
 
                 TextColumn::make('send_after')->label('Відправити після')->dateTime('d.m.Y H:i')->sortable()->placeholder('—'),
 
+                TextColumn::make('sent_at')->label('Надіслано')->dateTime('d.m.Y H:i', 'Europe/Kyiv')->sortable()->placeholder('—'),
+
                 TextColumn::make('event_time')->label('Час події')->dateTime('d.m.Y H:i')->placeholder('—')->toggleable(),
 
                 TextColumn::make('attempts')->label('Спроби')->toggleable(isToggledHiddenByDefault: true),
