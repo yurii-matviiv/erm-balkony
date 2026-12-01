@@ -34,3 +34,6 @@ Binotel реалізовано як окреме gateway-підключення 
 - **Авторизація:** service account з `GoogleAdsAccount`, scope `https://www.googleapis.com/auth/datamanager` (з `adwords` — 403). Стан статусу запитів: `requestStatus:retrieve`.
 - Баг, який було знайдено: `LeadsSyncMapper` читав `gdid` замість `gclid` (у новій ERM не було жодного gclid) — виправлено.
 - Розгорнуто на хостингу 2026-10-20 (режим `validate`; `.env` правиться лише вручну).
+
+### Повторна заявка і gclid (01.12.2026)
+Заявка, успадкувала gclid від попередньої заявки клієнта (`lead_marketing_data.inherited_from_lead_id`), відправляється як звичайна (`click_source=lead`), у `gclid_note` позначається «повторна заявка, gclid із заявки #N». Відлік 90 днів — від `click_at`. Деталі: `docs/modules/leads.md`, «Повторна заявка».

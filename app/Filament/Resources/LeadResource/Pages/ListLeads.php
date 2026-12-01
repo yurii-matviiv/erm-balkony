@@ -116,6 +116,27 @@ class ListLeads extends ListRecords
                 // «Новий» лишається лише для заявок, яких ще ніхто не прийняв (сайт, дзвінок). Не кваліфікація для реклами.
                 ->after(function (\Illuminate\Database\Eloquent\Model $record): void {
                     \App\Services\Leads\ProcessSteps::reach($record, 'assigned', 'created', auth()->id(), 'Менеджер створив заявку сам');
+
+                    // Повторне звернення: успадковуємо gclid/джерело попередньої заявки клієнта (нову заявку не зливаємо).
+                    $inheritor = app(\App\Services\Leads\RepeatLeadSourceInheritor::class);
+                    $inheritor->inherit($record);
+
+                    // Підказка без блокування: є відкрита свіжа заявка цього клієнта — можливо, це те саме звернення.
+                    $open = $inheritor->openRecentLead($record);
+
+                    if ($open) {
+                        \Filament\Notifications\Notification::make()
+                            ->title('У клієнта вже є відкрита заявка №'.$open->id)
+                            ->body('Якщо це те саме звернення — продовжуйте роботу в ній. Якщо інша послуга чи продукт — працюйте в новій.')
+                            ->warning()
+                            ->persistent()
+                            ->actions([
+                                \Filament\Actions\Action::make('openExisting')
+                                    ->label('Відкрити заявку №'.$open->id)
+                                    ->url(\App\Filament\Resources\LeadResource::getUrl('edit', ['record' => $open])),
+                            ])
+                            ->send();
+                    }
                 }),
         ];
     }

@@ -55,6 +55,12 @@ return [
         'hours_after' => 48,
     ],
 
+    // Повторна заявка (RepeatLeadSourceInheritor): якщо в клієнта є ВІДКРИТА заявка не старша за N днів,
+    // менеджер після створення нової бачить підказку «продовжити в наявній?».
+    'repeat_lead' => [
+        'open_notice_days' => 30,
+    ],
+
     'batch_size' => 200,
     'max_attempts' => 5,
 

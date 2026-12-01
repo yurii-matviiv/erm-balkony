@@ -49,7 +49,9 @@ class ClickIdResolver
         $click = $this->planner->clickId($lead);
 
         if ($click !== null && $click['type'] === 'gclid') {
-            return $this->send($row, self::SRC_LEAD, $click['id'], null, null);
+            $inheritedFrom = $lead->marketingData?->inherited_from_lead_id;
+
+            return $this->send($row, self::SRC_LEAD, $click['id'], null, null, $inheritedFrom ? 'повторна заявка, gclid із заявки #'.$inheritedFrom : null);
         }
 
         if ($row->kind === ConversionOutbox::KIND_SALE) {
@@ -191,7 +193,7 @@ class ClickIdResolver
     /**
      * @return array{send: bool, fields: array<string, mixed>}
      */
-    private function send(ConversionOutbox $row, string $source, string $gclid, ?CarbonInterface $checkedAt, ?string $note): array
+    private function send(ConversionOutbox $row, string $source, string $gclid, ?CarbonInterface $checkedAt, ?string $note, ?string $leadNote = null): array
     {
         return ['send' => true, 'fields' => array_filter([
             'click_id_type' => 'gclid',
@@ -199,6 +201,6 @@ class ClickIdResolver
             'click_source' => $source,
             'gclid_checked_at' => $checkedAt,
             'gclid_check_attempts' => $checkedAt !== null ? (int) $row->gclid_check_attempts + 1 : null,
-        ], fn ($v) => $v !== null) + ['gclid_note' => $note]];
+        ], fn ($v) => $v !== null) + ['gclid_note' => $note ?? $leadNote]];
     }
 }
