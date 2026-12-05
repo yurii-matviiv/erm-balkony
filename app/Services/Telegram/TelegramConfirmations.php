@@ -148,15 +148,40 @@ class TelegramConfirmations
         }
 
         $user->forceFill(['telegram_chat_id' => $chatId, 'telegram_linked_at' => now()])->save();
+        $name = $this->greetingName($user);
         $this->telegram->send(
-            "✅ <b>Дякую, підключено!</b>\nВи в ERM як <b>".e($user->name)."</b>.\n\n".
-            "Тепер я допомагатиму вам: стежитиму за заявками та дзвінками й нагадуватиму, коли треба зайнятися клієнтом.\n".
-            'Коли потрібне ваше підтвердження, просто натисніть кнопку під моїм повідомленням.',
+            ($name ? 'Вітаю, '.e($name).'! ✅' : 'Вітаю! ✅')."\n\n".
+            "Підключення виконано. Тепер можете повернутися до роботи.\n\n".
+            'Коли буде потрібно, я надішлю вам нагадування.',
             $chatId,
             $this->token()
         );
 
         return 'linked';
+    }
+
+    /**
+     * Ім'я для привітання в кличному відмінку («Анна» → «Анно»). Прізвище й по батькові не беремо.
+     * Якщо правильно відмінити не вдається (напр. чоловіче ім'я на приголосну), повертає null, і привітання буде без імені.
+     */
+    private function greetingName(User $user): ?string
+    {
+        $tokens = preg_split('/\s+/u', trim((string) $user->name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        // Якщо прізвище окремо — ім'я перше в «name»; якщо все в «name» — за порядком «Прізвище Ім'я По батькові» ім'я друге.
+        $first = filled($user->last_name) ? ($tokens[0] ?? null) : ($tokens[1] ?? $tokens[0] ?? null);
+        if (! $first) {
+            return null;
+        }
+
+        $first = mb_convert_case($first, MB_CASE_TITLE, 'UTF-8');
+
+        return match (true) {
+            str_ends_with($first, 'ія') => mb_substr($first, 0, -2).'іє',
+            str_ends_with($first, 'я') => mb_substr($first, 0, -1).'ю',
+            str_ends_with($first, 'а') => mb_substr($first, 0, -1).'о',
+            str_ends_with($first, 'ій') => mb_substr($first, 0, -2).'ію',
+            default => null,
+        };
     }
 
     private function handleCallback(array $callback): ?string
