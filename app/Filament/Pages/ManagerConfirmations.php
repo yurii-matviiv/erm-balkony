@@ -146,6 +146,21 @@ class ManagerConfirmations extends Page implements HasTable
                     ->modalContent(fn (User $record) => view('filament.pages.manager-confirmations-link', ['url' => $this->service()->linkUrl($record)]))
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel('Закрити'),
+
+                // Скинути прив'язку Telegram, щоб людина могла пройти Start ще раз (для тестів). Журнал підтверджень не чіпає.
+                Action::make('unlinkUser')
+                    ->label('Відключити')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->visible(fn (User $record): bool => filled($record->telegram_chat_id))
+                    ->requiresConfirmation()
+                    ->modalHeading(fn (User $record): string => 'Відключити Telegram: '.trim($record->name.' '.$record->last_name))
+                    ->modalDescription('Прив\'язку буде скинуто. Щоб підключитись знову, людина має ще раз натиснути «Підключитись» і Start.')
+                    ->modalSubmitActionLabel('Відключити')
+                    ->action(function (User $record): void {
+                        $record->forceFill(['telegram_chat_id' => null, 'telegram_linked_at' => null])->save();
+                        Notification::make()->title('Telegram відключено')->success()->send();
+                    }),
             ]);
     }
 
