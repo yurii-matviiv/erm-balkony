@@ -2,6 +2,18 @@
 
 > Частина документації ERM. Індекс і навігація: [CLAUDE.md](../../CLAUDE.md). Читай цей файл, лише якщо задача стосується теми вище.
 
+## Чекліст деплою (почни з цього; решта файлу — довідка)
+
+Деплой коду нової ERM = `git push hosting main` → GitHub Actions на сервері виконує `git pull` + `composer install` + `migrate --force` + `shield:generate` + `optimize:clear` + `filament:cache-components`. Дані з локальної бази НЕ їдуть (режим Б, `_docs-standard/DEPLOY-MODEL.md`).
+
+1. `git status --short`: у коміті лише потрібне. Чужі незакомічені файли (наприклад `CLAUDE.md` з правками іншої сесії) не чіпай без дозволу: `git add -A . ':(exclude)шлях'`.
+2. Перевірка до пушу: синтаксис змінених `.php` (`php -l`) і `composer test`. Claude без PHP у своєму середовищі робить це через `local-runner` → `tinker` (`shell_exec(PHP_BINARY.' -l …')`, `artisan test`).
+3. Ресурси фронтенду змінено (CSS/JS)? Спершу `npm run build` локально й закоміть `public/build`: на хостингу немає node.
+4. Коміт і `git push hosting main`: виконує користувач у своєму терміналі (у Claude немає доступу до GitHub). Claude дає готовий блок команд, коміт-повідомлення з рядками співавтора.
+5. Нові ключі `.env`: на хостингу `.env` правиться ЛИШЕ вручну (WebSSH, папка `~/balkony-vikna.kyiv.ua/erm`, PHP `/usr/local/php84/bin/php`), далі `php artisan config:clear`. Одразу назви користувачу точні ключі й де взяти значення; не виводь секрети в чат.
+6. Захист «локально нічого в Google/стару CRM»: працює лише при `APP_ENV=production`. Перевірка на хостингу: `grep '^APP_ENV' .env`.
+7. Після пушу: вкладка Actions зелена, `/admin` відкривається, для конверсій `php artisan conversions:status`.
+
 ## ⚠️ При переїзді на хостинг: налаштування crontab
 
 Після деплою на сервер **обов'язково** додати до crontab (один запис, одна хвилина):

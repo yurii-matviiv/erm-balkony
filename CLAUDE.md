@@ -1,5 +1,8 @@
 # CLAUDE.md
 
+> **Спершу:** загальний стандарт документації `../_docs-standard/CORE.md` (підтягується автоматично з `../CLAUDE.md`; якщо ні, прочитай сам). Повний стандарт `../_docs-standard/STANDARD.md` відкривай лише коли створюєш чи реорганізуєш документацію.
+
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 > **Це ІНДЕКС документації, а не вся документація.** Не читай усе: знайди в дереві нижче розділ, потрібний для задачі, і відкрий лише його. Нова інформація (рішення, причини, статус, плани) дописується в **відповідний файл дерева**, а не сюди; сюди — лише новий рядок в індексі, якщо з'явився новий файл. Не переписуй код — лише те, що не видно з самого коду.
@@ -13,6 +16,9 @@ ERM — нова система для компанії balkony-vikna.kyiv.ua (�
 3. Дані потрапляють у нову базу **єдиним способом**: `sync:legacy` читає ЖИВУ стару базу через `legacy` (`LEGACY_DB_*` у `.env`, користувач `balkonio_ro`, лише SELECT) — і на хостингу, і локально, без проміжних дампів чи копій. Деталі, налаштування й перевірка: **`docs/arch/sync-legacy.md`**, розділ «Єдиний спосіб синхронізації». **Перед будь-якою роботою з базами спершу прочитай розділ «Карта баз даних» у тому ж файлі**: локально є кілька баз, `legacy` у `.env` навмисно вказує на ЗАСТАРІЛУ копію, робоча база одна — `balkonio_ermbalkony_local`.
 4. Планується ~тиждень паралельної роботи обох систем, після чого стара БД повністю виводиться з експлуатації.
 
+## Доступи до зовнішніх сервісів
+Google, Binotel, бази й інші підключення: спершу `../Інструменти підключення - Балкони та вікна/services/INDEX.md`, а не питай користувача. Стара CRM `../dev.ERM-btv` і БД `balkonio_erm` лише для читання.
+
 ## Команди
 
 ```bash
@@ -23,6 +29,7 @@ php artisan shield:super-admin                       # призначити ро
 vendor/bin/pint                                      # форматування коду (Laravel Pint)
 composer test                                        # php artisan config:clear + php artisan test
 php artisan sync:legacy                             # ручний запуск повної синхронізації зі старої БД (всі мапери)
+git push hosting main                               # ДЕПЛОЙ на хостинг (GitHub Actions). Чекліст і що зробити вручну (.env): docs/arch/hosting.md «Чекліст деплою»
 php artisan schedule:work                           # ⚠️ локально НЕ запускати: окрім sync:legacy піде конверсії в Google і push менеджерам з продакшн-даними. Для синку на ПК є завдання Windows (scripts/local-sync)
 ```
 
@@ -48,7 +55,7 @@ php artisan schedule:work                           # ⚠️ локально Н
 | Файл | Коли читати |
 |---|---|
 | [arch/sync-legacy.md](docs/arch/sync-legacy.md) | ЄДИНИЙ спосіб синхронізації (жива стара БД → нова, лише читання), планувальник, мапери, `legacy_id`, міст «Постачальники» → стара CRM, розділення Client/Supplier/Candidate |
-| [arch/hosting.md](docs/arch/hosting.md) | Хостинг, деплой, crontab (⚠️ `schedule:run` обов'язковий після переїзду) |
+| [arch/hosting.md](docs/arch/hosting.md) | **Деплой: чекліст і команди**, хостинг, crontab (⚠️ `schedule:run` обов'язковий після переїзду) |
 | [arch/access-roles-panels.md](docs/arch/access-roles-panels.md) | Ролі, права (Shield), бокова панель, дві панелі (admin/manager), вхід під користувачем |
 | [arch/conventions.md](docs/arch/conventions.md) | Патерни ресурсів, правила переносу зі старої CRM, UX-принципи, шрифти, зображення |
 | [SCHEDULER.md](docs/SCHEDULER.md) | Фонові завдання і розклад (`routes/console.php`) |
@@ -65,6 +72,7 @@ php artisan schedule:work                           # ⚠️ локально Н
 | [modules/recruitment.md](docs/modules/recruitment.md) | Форма набору персоналу, кандидати, аналітика форми |
 | [modules/marketing.md](docs/modules/marketing.md) | Експорт лідів для агентства, **SEO: позиції Google (Search Console)** |
 | [modules/dashboard.md](docs/modules/dashboard.md) | Дашборд |
+| [modules/missed-calls.md](docs/modules/missed-calls.md) | Сповіщення в Telegram про незакриті пропущені дзвінки (`calls:missed-notify`, `MissedCallsService`) |
 | [STAGES.md](docs/STAGES.md) | Автоматизація етапів і статусів заявок/замовлень |
 | [STATUS.md](docs/STATUS.md) | Загальний стан проєкту, що зроблено / що в плані |
 
