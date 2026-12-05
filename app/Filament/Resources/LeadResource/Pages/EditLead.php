@@ -66,6 +66,7 @@ class EditLead extends EditRecord
 {
     use HasEditClientAction;
     use HasPageDocs;
+    use \App\Filament\Concerns\HasInstructionModal;
 
     protected static string $resource = LeadResource::class;
 
@@ -231,10 +232,9 @@ class EditLead extends EditRecord
             ->label('Інструкція')
             ->icon('heroicon-o-question-mark-circle')
             ->color('gray')
-            ->outlined()
-            ->modalHeading('Етапи та результат заявки — як це працює')
+            ->modalHeading('Інструкція для менеджера')
             ->modalWidth(\Filament\Support\Enums\Width::Screen)
-            ->modalContent(fn () => view('filament.resources.lead-resource.stages-instruction'))
+            ->modalContent(fn () => view('filament.resources.lead-resource.manager-instruction.index'))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Закрити');
     }
@@ -249,6 +249,7 @@ class EditLead extends EditRecord
             'createOrderAction' => $this->createOrderAction(),
             'createReminderAction' => $this->createReminderAction(),
             'stagesInstructionAction' => $this->stagesInstructionAction(),
+            'instructionLink' => $this->instructionLink('stagesInstruction'),
             'acceptLeadAction' => $this->acceptLeadAction(),
             'clientNotAnsweringAction' => $this->clientNotAnsweringAction(),
             'reminders' => $this->getRecord()->reminders()->with('user')->get(),
@@ -256,25 +257,14 @@ class EditLead extends EditRecord
     }
 
     /**
-     * Rendered automatically below the edit form by Filament's page
-     * layout — no custom $view needed, see HasPageDocs docblock.
+     * Під карткою більше немає окремих блоків довідки: інструкція для менеджера одна, у вікні кнопки «Інструкція»
+     * (resources/views/filament/resources/lead-resource/manager-instruction, та сама на списку заявок).
+     * Колишні блоки PageDoc leads/instruction і leads/statuses застаріли (старі статуси) і суперечили б новій інструкції,
+     * тому тут не показуються; самі записи в таблиці page_docs не видалено.
      */
     public function getFooter(): ?View
     {
-        // Two doc blocks: the old CRM's full "Інструкція / обов'язки" (ported
-        // verbatim for managers moving over) and the new-system stage/status
-        // explanation. Each carries its own edit action.
-        $block = fn (string $section, string $title): array => [
-            'doc' => $this->getPageDoc('leads', $section),
-            'canManage' => $this->canManagePageDocs(),
-            'defaultTitle' => $title,
-            'action' => $this->pageDocAction('leads', $section, $title),
-        ];
-
-        return view('filament.resources.lead-resource.pages.lead-docs', [
-            'instruction' => $block('instruction', "Інструкція / обов'язки"),
-            'statuses' => $block('statuses', 'Статуси заявок'),
-        ]);
+        return null;
     }
 
     /**

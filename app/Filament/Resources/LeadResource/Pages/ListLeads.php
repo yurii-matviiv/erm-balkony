@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 class ListLeads extends ListRecords
 {
     use HasDateRangeBar;
+    use \App\Filament\Concerns\HasInstructionModal;
 
     protected static string $resource = LeadResource::class;
 
@@ -44,27 +45,29 @@ class ListLeads extends ListRecords
     public function getHeading(): string|\Illuminate\Contracts\Support\Htmlable
     {
         $heading = parent::getHeading();
+        $title = $heading instanceof \Illuminate\Contracts\Support\Htmlable ? $heading->toHtml() : e($heading);
+        // Стандарт: «Інструкція» одразу після назви сторінки (HasInstructionModal::instructionLink).
+        $html = $title.$this->instructionLink('managerInstruction')->toHtml();
 
         if (! in_array(auth()->user()?->getActiveRoleName(), ['Адмін', 'super_admin'], true)) {
-            return $heading;
+            return new \Illuminate\Support\HtmlString($html);
         }
 
         try {
             $newest = \Illuminate\Support\Facades\DB::table('leads')->max('created_at');
         } catch (\Throwable) {
-            return $heading;
+            return new \Illuminate\Support\HtmlString($html);
         }
 
         if (! $newest) {
-            return $heading;
+            return new \Illuminate\Support\HtmlString($html);
         }
 
         $date = \Illuminate\Support\Carbon::parse($newest);
         $weekday = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'][$date->dayOfWeekIso - 1];
-        $title = $heading instanceof \Illuminate\Contracts\Support\Htmlable ? $heading->toHtml() : e($heading);
 
         return new \Illuminate\Support\HtmlString(
-            $title
+            $html
             .' <span style="font-size:.7rem;font-weight:400;opacity:.65;margin-left:.75rem;white-space:nowrap;vertical-align:middle">'
             .'Заявка в базі від: '.e($weekday.' '.$date->format('d.m').' -- '.$date->format('H:i'))
             .'</span>'
@@ -74,6 +77,10 @@ class ListLeads extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            // «Інструкція» для менеджера: та сама, що в картці заявки (manager-instruction). Відкривається посиланням біля назви сторінки.
+            $this->instructionAction('managerInstruction', 'Інструкція для менеджера', 'filament.resources.lead-resource.manager-instruction.index')
+                ->extraAttributes(['class' => 'hidden']),
+
             // «i»: full-screen doc on stages/steps for the administrator (system view; a manager version comes later).
             \Filament\Actions\Action::make('stagesDoc')
                 ->iconButton()

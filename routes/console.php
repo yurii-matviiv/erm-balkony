@@ -63,6 +63,16 @@ Schedule::command('conversions:run')
     ->runInBackground();
 
 /*
+ * Щоденний звіт про конверсії в Telegram після закриття дня (останнє вікно відправки 23:45 за Києвом).
+ * Команда сама виходить, поки CONVERSIONS_REPORT_ENABLED не true (лише хостинг) або mode = off.
+ */
+Schedule::command('conversions:report')
+    ->dailyAt('00:10')
+    ->timezone('Europe/Kyiv')
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
  * Customer Match lists (Google Ads): classify clients and upload only changes.
  * Once a day at night, at a minute that does not coincide with the 5/15-minute
  * jobs above; withoutOverlapping guards against a second instance.

@@ -27,6 +27,10 @@ class ConversionsRun extends Command
             return self::SUCCESS;
         }
 
+        if (! ConversionSettings::googleCallsAllowed()) {
+            $this->warn('Звернення до Google заблоковано (не продакшен): черга оновлюється, але нічого не відправляється й не перевіряється.');
+        }
+
         $this->line('queue: '.json_encode($queue->sync()));
         $this->line('send ('.$mode.'): '.json_encode($dispatcher->dispatchDue($mode)));
 

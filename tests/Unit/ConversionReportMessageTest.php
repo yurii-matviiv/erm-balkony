@@ -1,0 +1,50 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\Conversions\ConversionReport;
+use Illuminate\Support\Carbon;
+use PHPUnit\Framework\TestCase;
+
+class ConversionReportMessageTest extends TestCase
+{
+    private function data(array $over = []): array
+    {
+        return $over + [
+            'date' => Carbon::parse('2026-12-05', 'Europe/Kyiv'), 'mode' => 'live',
+            'total' => 12, 'qualified' => 10, 'sale' => 2, 'accepted' => 12, 'in_progress' => 0, 'resend' => 0, 'failed' => 0,
+            'with_gclid' => 9, 'without_gclid' => 3, 'gclid_found' => 2, 'cancelled' => 1, 'pending' => 4,
+            'waiting_gclid' => 1, 'failed_open' => 0, 'failed_examples' => [], 'stuck' => 0, 'unaccepted_ids' => [17336, 17337], 'accepted_new' => 10,
+        ];
+    }
+
+    public function test_ok_report(): void
+    {
+        $text = (new ConversionReport)->message($this->data());
+
+        $this->assertStringContainsString('✅ Проблем немає', $text);
+        $this->assertStringContainsString('Відправлено: <b>12</b> (кваліфікація 10, продаж 2)', $text);
+        $this->assertStringContainsString('З gclid: <b>9</b> (75%)', $text);
+        $this->assertStringContainsString('не прийняті менеджером: <b>2</b> (#17336, #17337)', $text);
+        $this->assertStringContainsString('прийняті, але статус не змінено: <b>10</b>', $text);
+    }
+
+    public function test_problem_report(): void
+    {
+        $text = (new ConversionReport)->message($this->data([
+            'failed' => 1, 'failed_open' => 1,
+            'failed_examples' => [['lead_id' => 7, 'kind' => 'sale', 'error' => 'bad <gclid>']],
+        ]));
+
+        $this->assertStringContainsString('⚠️', $text);
+        $this->assertStringContainsString('заявка #7', $text);
+        $this->assertStringNotContainsString('<gclid>', $text);
+    }
+
+    public function test_empty_day(): void
+    {
+        $text = (new ConversionReport)->message($this->data(['total' => 0, 'qualified' => 0, 'sale' => 0, 'accepted' => 0, 'with_gclid' => 0, 'without_gclid' => 0]));
+
+        $this->assertStringContainsString('Цього дня конверсій не було', $text);
+    }
+}

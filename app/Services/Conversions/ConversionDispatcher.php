@@ -28,6 +28,11 @@ class ConversionDispatcher
     {
         $stats = ['sent' => 0, 'validated' => 0, 'cancelled' => 0, 'failed' => 0, 'retry' => 0, 'held' => 0, 'gclid_added' => 0];
 
+        // Локально/тест: нічого не відправляємо й не чіпаємо рядки черги (див. ConversionSettings::googleCallsAllowed).
+        if (! ConversionSettings::googleCallsAllowed()) {
+            return $stats;
+        }
+
         $account = $this->api->activeAccount();
 
         if (! $account) {
@@ -60,7 +65,7 @@ class ConversionDispatcher
 
             // Where does the click id come from? The lead may have got a gclid while the row was
             // waiting in the buffer, or it can be found in the client's other leads / Binotel.
-            // A qualified call lead without a gclid is held (send_after moves) until 23:00 Kyiv.
+            // A qualified call lead without a gclid is held (send_after moves) until the last send window of the day.
             $lead = Lead::with(['marketingData', 'client'])->find($row->lead_id);
             $decision = $lead ? $this->clickIds->resolve($row, $lead, $binotelCheck) : ['send' => true, 'fields' => []];
             $row->update($decision['fields']);
@@ -93,6 +98,11 @@ class ConversionDispatcher
     public function checkStatuses(): array
     {
         $stats = ['confirmed' => 0, 'partial' => 0, 'failed' => 0, 'processing' => 0];
+
+        if (! ConversionSettings::googleCallsAllowed()) {
+            return $stats;
+        }
+
         $account = $this->api->activeAccount();
 
         if (! $account) {
@@ -262,7 +272,9 @@ class ConversionDispatcher
             'attempts' => $attempts,
             'last_error' => mb_substr($message, 0, 1000),
             'status' => $failed ? ConversionOutbox::STATUS_FAILED : $row->status,
-            'send_after' => $failed ? $row->send_after : now()->addMinutes(10 * $attempts),
+            'send_after' => $failed
+                ? $row->send_after
+                : (ConversionSettings::sendWindows() !== [] ? ConversionSettings::nextSendTime(now()) : now()->addMinutes(10 * $attempts)),
         ]);
 
         $failed ? $stats['failed']++ : $stats['retry']++;

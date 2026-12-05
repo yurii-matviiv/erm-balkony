@@ -239,7 +239,7 @@ class ConversionQueue
             'attempts' => 0,
             'last_error' => null,
             'event_time' => now(),
-            'send_after' => now()->addMinutes(ConversionSettings::bufferMinutes()),
+            'send_after' => ConversionSettings::nextSendTime(now()),
         ];
     }
 

@@ -113,6 +113,12 @@ class SeoPositions extends Page implements HasTable
         $this->resetPage();
     }
 
+    /** Стандарт: «Інструкція» одразу після назви сторінки (HasInstructionModal::instructionLink). */
+    public function getHeading(): string|\Illuminate\Contracts\Support\Htmlable
+    {
+        return new \Illuminate\Support\HtmlString(e(parent::getHeading()).$this->instructionLink('seoInstruction')->toHtml());
+    }
+
     protected function getHeaderActions(): array
     {
         return [
@@ -146,7 +152,7 @@ class SeoPositions extends Page implements HasTable
                 'windowDays' => config('seo.window_days'),
                 'lagDays' => config('seo.lag_days'),
                 'topLimit' => config('seo.top_limit'),
-            ]),
+            ])->extraAttributes(['class' => 'hidden']),
 
             Action::make('indexNow')
                 ->label('Оновити індексацію')

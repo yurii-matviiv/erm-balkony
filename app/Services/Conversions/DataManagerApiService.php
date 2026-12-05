@@ -144,6 +144,11 @@ class DataManagerApiService
 
     private function accessToken(GoogleAdsAccount $account): string
     {
+        // Остання лінія захисту: кожен запит до Google починається з токена, тож тут зупиняємо все поза продакшеном.
+        if (! ConversionSettings::googleCallsAllowed()) {
+            throw new \RuntimeException('Звернення до Google заблоковано поза продакшеном (APP_ENV != production, CONVERSIONS_GOOGLE_ALLOWED).');
+        }
+
         return Cache::remember('data_manager_token_'.$account->id, 3000, function () use ($account) {
             $key = json_decode((string) $account->service_account_json, true);
 

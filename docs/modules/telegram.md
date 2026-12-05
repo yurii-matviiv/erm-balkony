@@ -10,6 +10,10 @@
 - `app/Services/Telegram/TelegramSender.php`: **єдине** місце відправки. Нові сповіщення викликають `app(TelegramSender::class)->send($html, $chatId)`, а не пишуть власних запитів до Telegram. Метод не кидає винятків і повертає `true`, лише коли Telegram прийняв повідомлення. Теги HTML обмежені дозволеними (`b i u a code pre`).
 - `php artisan telegram:test [chat_id] [--text=...]`: перевірка підключення.
 
+## Хто ще шле через цей клас
+- Пропущені дзвінки: `calls:missed-notify` (docs/modules/missed-calls.md).
+- Щоденний звіт про конверсії Google Ads: `conversions:report`, але ІНШИМ ботом: особистим ботом власника (`send($html, $chatId, $token)`), не ботом менеджерів (docs/modules/integrations.md, «Щоденний звіт у Telegram»).
+
 ## Налаштування (`.env`, лише вручну)
 ```
 TELEGRAM_ENABLED=true            # false = нічого не відправляється (за замовчуванням, локально теж)

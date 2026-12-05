@@ -8,6 +8,18 @@ return [
     // Minutes a planned conversion waits before sending (default; override in app_settings).
     'buffer_minutes' => 50,
 
+    // ПРЕДОХОРОНЕЦЬ: звернення до Google (відправка конверсій, перевірка статусів, Customer Match) дозволені лише на
+    // продакшені (APP_ENV=production, як і запис у стару CRM). Локально, у тесті, нічого не йде в Google, хоч би
+    // режим у налаштуваннях стояв «Бойовий». Примусово змінити: CONVERSIONS_GOOGLE_ALLOWED=true|false в .env.
+    'google_calls_allowed' => (bool) env('CONVERSIONS_GOOGLE_ALLOWED', env('APP_ENV') === 'production'),
+
+    // Вікна відправки (час за Києвом). Конверсія чекає найближчого вікна: заявка за день встигає
+    // заповнитися, а в Google все йде разом, у межах доби. Остання година закриває день: що з'явилося
+    // після неї — іде у перше вікно наступного дня. Порожній список = старий режим «буфер N хвилин».
+    // Перемикається без коду: «Конверсії Google Ads → Режим» або `php artisan conversions:mode --windows=...`.
+    // Усі години мають збігатися із сіткою планувальника (кожні 15 хв: :00 :15 :30 :45).
+    'send_windows' => ['19:00', '21:00', '23:45'],
+
     // Тип послуги, що позначає «Рекламацію» (звернення щодо вже встановлених вікон): конверсія не шлеться.
     // (Раніше тут був список junk_statuses зі старих статусів; тепер рішення за stage/status, див. ConversionPlanner.)
     'complaint_service_type' => 'Рекламація',
@@ -47,6 +59,7 @@ return [
         // Qualified leads with these lead.source wait for a late gclid; others are checked once and sent.
         'wait_sources' => ['call'],
         // Hour (Kyiv time) when waiting ends and the event is sent anyway (hashed phone/email only).
+        // Діє лише коли вікна відправки вимкнені; з вікнами очікування закінчується в останньому вікні дня.
         'deadline_hour' => 23,
         // How often a waiting row is re-checked in Binotel (the scheduler runs every 15 minutes).
         'recheck_minutes' => 60,
@@ -59,6 +72,18 @@ return [
     // менеджер після створення нової бачить підказку «продовжити в наявній?».
     'repeat_lead' => [
         'open_notice_days' => 30,
+    ],
+
+    // Щоденний звіт у Telegram (conversions:report). Вмикається лише на хостингу: CONVERSIONS_REPORT_ENABLED=true
+    // в .env, щоб локальна копія не дублювала звіт. Час за Києвом: після закриття дня (останнє вікно відправки 23:45).
+    'report' => [
+        'enabled' => (bool) env('CONVERSIONS_REPORT_ENABLED', false),
+        'time' => '00:10',
+        // Звіт іде ОСОБИСТО власнику через бот Claude (@claude_notification_btv_bot, інструкція «Інструменти підключення»
+        // → services/telegram-claude-bot.md), а НЕ ботом менеджерів. Токен і чат лише в .env (на хостингу вручну).
+        // Без обох значень звіт не відправляється (у групу менеджерів не падає).
+        'bot_token' => env('CONVERSIONS_REPORT_BOT_TOKEN'),
+        'chat_id' => env('CONVERSIONS_REPORT_CHAT_ID'),
     ],
 
     'batch_size' => 200,

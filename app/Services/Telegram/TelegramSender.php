@@ -17,19 +17,24 @@ class TelegramSender
     /** Telegram у режимі HTML приймає тільки ці теги. */
     private const ALLOWED_TAGS = ['b', 'i', 'u', 'a', 'code', 'pre'];
 
-    public function enabled(): bool
+    public function enabled(?string $token = null): bool
     {
-        return (bool) config('telegram.enabled') && filled(config('telegram.token'));
+        return (bool) config('telegram.enabled') && filled($token ?? config('telegram.token'));
     }
 
-    /** Відправити HTML-текст у чат. $chatId = null → чат за замовчуванням. */
-    public function send(string $html, string|int|null $chatId = null): bool
+    /**
+     * Відправити HTML-текст у чат. $chatId = null → чат за замовчуванням.
+     * $token = null → бот ERM/сайту (менеджери); інший токен (напр. особистий бот власника) передається лише
+     * свідомо, разом із його власним $chatId.
+     */
+    public function send(string $html, string|int|null $chatId = null, ?string $token = null): bool
     {
-        if (! $this->enabled()) {
+        if (! $this->enabled($token)) {
             return false;
         }
 
-        $chatId ??= config('telegram.default_chat');
+        // Чужий токен без власного чату: НЕ падаємо на чат менеджерів, а нічого не шлемо.
+        $chatId ??= $token === null ? config('telegram.default_chat') : null;
         if (blank($chatId)) {
             Log::warning('Telegram: чат не вказано (TELEGRAM_DEFAULT_CHAT_ID порожній), повідомлення не надіслано');
 
@@ -39,7 +44,7 @@ class TelegramSender
         try {
             $response = Http::asForm()
                 ->timeout((int) config('telegram.timeout', 5))
-                ->post('https://api.telegram.org/bot'.config('telegram.token').'/sendMessage', [
+                ->post('https://api.telegram.org/bot'.($token ?? config('telegram.token')).'/sendMessage', [
                     'chat_id' => $chatId,
                     'parse_mode' => 'HTML',
                     'text' => $this->sanitize($html),

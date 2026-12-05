@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
  *  2. sale only: another lead of the same client has one   -> send now (click_source = client_lead)
  *  3. Binotel call tracking has it for this client's call  -> write into the lead, send now
  *  4. not found: a qualified lead from a call waits, re-checking Binotel every
- *     `recheck_minutes`, until 23:00 Kyiv time; then it is sent anyway
+ *     `recheck_minutes` (or in every send window), until 23:00 Kyiv time / the last window of the day; then it is sent anyway
  *     (hashed phone/email only). Sales and other sources are sent without waiting.
  *
  * Writes only to the NEW database (the lead's marketing data and the outbox row);
@@ -85,10 +85,13 @@ class ClickIdResolver
             }
         }
 
-        $deadline = $row->gclid_deadline_at ?? CallTrackingMatcher::deadlineAfter($now, (int) config('conversions.gclid_check.deadline_hour', 23));
+        $deadline = $row->gclid_deadline_at ?? ConversionSettings::gclidDeadline($now, $row->send_after);
 
         if ($binotelEnabled && $this->shouldWait($row, $lead) && $now->lt($deadline)) {
-            $next = $now->copy()->addMinutes((int) config('conversions.gclid_check.recheck_minutes', 60));
+            // З вікнами відправки наступна звірка — у наступному вікні, без них — через `recheck_minutes`.
+            $next = ConversionSettings::sendWindows() !== []
+                ? ConversionSettings::nextSendTime($now)
+                : $now->copy()->addMinutes((int) config('conversions.gclid_check.recheck_minutes', 60));
 
             return ['send' => false, 'fields' => [
                 'gclid_checked_at' => $now,

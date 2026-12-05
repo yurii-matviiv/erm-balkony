@@ -18,7 +18,7 @@
 | Кнопки дій на сторінці | `Action` у `getHeaderActions()` | `SeoPositions`, `Reminders` |
 | Підтвердження небезпечної/зовнішньої дії | `->requiresConfirmation()` | кнопки знімка SEO |
 | Повідомлення про результат | `Filament\Notifications\Notification` (success/warning/danger) | `SeoPositions` |
-| Повноекранна довідка блока | `HasInstructionModal` → кнопка «Інструкція» ([INSTRUCTIONS.md](../INSTRUCTIONS.md)) | `ManagerConversion` |
+| Повноекранна довідка сторінки/блока | `HasInstructionModal`: сторінка — посилання «❓ Інструкція» **одразу після назви сторінки** (`instructionLink()`), блок — те саме посилання в шапці блока; не кнопка з рамкою ([INSTRUCTIONS.md](../INSTRUCTIONS.md)) | `ListLeads`, `EditLead`, `SeoPositions`, `ManagerConversion` |
 | Статуси в таблиці | `TextColumn::badge()->color()`; кольори лише `success`/`warning`/`danger`/`gray` | `SeoPositions` (індексація) |
 | Порожня таблиця | `emptyStateHeading()` / `emptyStateDescription()` з підказкою, що робити | `SeoPositions` |
 | Картка/блок | `Section` (картки одна під одною на 100% ширини) | [forms-cards.md](forms-cards.md) |
