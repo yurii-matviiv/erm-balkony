@@ -104,3 +104,12 @@ Schedule::command('seo:positions-snapshot --only=index --limit=100')
     ->weeklyOn(1, '08:40')
     ->withoutOverlapping()
     ->runInBackground();
+
+/*
+ * Бот «Помічник БТВ»: зчитати відповіді (Start, кнопки) раз на хвилину. Це один дешевий запит до Telegram;
+ * команда одразу завершується, якщо зчитування тут не дозволено (локально) або бот не налаштований.
+ */
+Schedule::command('telegram:poll')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->runInBackground();

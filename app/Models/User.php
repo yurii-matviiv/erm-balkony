@@ -13,7 +13,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'last_name', 'middle_name', 'email', 'phone', 'password', 'legacy_id', 'active_role', 'is_active', 'additional_phone', 'viber_is', 'district_kyiv', 'registration_address', 'residence_address', 'user_percent', 'comment'])]
+#[Fillable(['name', 'last_name', 'middle_name', 'email', 'phone', 'password', 'legacy_id', 'active_role', 'is_active', 'additional_phone', 'viber_is', 'district_kyiv', 'registration_address', 'residence_address', 'user_percent', 'comment', 'telegram_chat_id', 'telegram_linked_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
@@ -29,6 +29,7 @@ class User extends Authenticatable implements FilamentUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'telegram_linked_at' => 'datetime',
             'viber_is' => 'boolean',
             'password' => 'hashed',
         ];
@@ -54,16 +55,35 @@ class User extends Authenticatable implements FilamentUser
 
     public function getActiveRoleName(): ?string
     {
-        if ($this->active_role && $this->hasRole($this->active_role)) {
+        // super_admin може «переглядати» будь-яку існуючу роль (сторінка «Панелі»);
+        // решта — лише власні ролі. Це лише вигляд, реальні права дає hasRole().
+        if ($this->active_role && ($this->hasRole($this->active_role)
+            || ($this->hasRole('super_admin') && \Spatie\Permission\Models\Role::where('name', $this->active_role)->exists()))) {
             return $this->active_role;
         }
 
         return $this->roles()->first()?->name;
     }
 
+    /** Посади користувача (може бути кілька або жодної) — docs/arch/positions.md. */
+    public function positions(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Position::class)->withTimestamps()->orderBy('positions.sort');
+    }
+
+    public function hasPosition(string $key): bool
+    {
+        return $this->positions->contains('key', $key);
+    }
+
     /** Orders where this user is the installer (card «Монтажник»). */
     public function installerOrders(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(Order::class, 'installer_id');
+    }
+
+    public function telegramConfirmations(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(TelegramConfirmation::class);
     }
 }

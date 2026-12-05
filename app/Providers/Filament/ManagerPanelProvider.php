@@ -53,6 +53,7 @@ class ManagerPanelProvider extends PanelProvider
                 Dashboard::class,
                 MontageCalendar::class,
                 Reminders::class,
+                \App\Filament\Pages\Panels::class,
                 // Stubs for the rest of the old CRM menu (see PlaceholderPage).
                 UnacceptedCalls::class,
                 ManagerPayments::class,

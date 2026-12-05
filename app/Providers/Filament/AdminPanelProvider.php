@@ -136,7 +136,15 @@ class AdminPanelProvider extends PanelProvider
             ->navigation(fn (NavigationBuilder $builder): NavigationBuilder => $builder->groups(
                 self::buildNavigationGroups()
             ))
-            ->userMenuItems(self::roleSwitcherMenuItems())
+            // Один пункт «Панелі» замість списку ролей: Дашборд, де під показниками стоять блоки-панелі
+            // (docs/arch/positions.md). Показується, лише коли є з чого обирати (2+ панелі).
+            ->userMenuItems([
+                Action::make('panels')
+                    ->label('Панелі')
+                    ->icon('heroicon-o-squares-2x2')
+                    ->url(fn (): string => \App\Filament\Pages\Dashboard::getUrl())
+                    ->visible(fn (): bool => count(\App\Support\PanelBlocks::forUser(auth()->user())) > 1),
+            ])
             // ── Dark sidebar (user request): the menu is black with white text so it
             // is clearly separated from the page, like the old CRM. Inline CSS on
             // purpose — visible immediately, no `npm run build`. Colors are set on
@@ -523,40 +531,5 @@ HTML;
                 )->all(),
             ))
             ->all();
-    }
-
-    /**
-     * One menu item per role that EXISTS in the system, each visible only
-     * if the current user actually has that role — lets someone with
-     * several roles (e.g. super_admin testing as Менеджер) switch which
-     * sidebar they see. The chosen role is saved on the user record
-     * (active_role), not the session, so it follows them to any device.
-     *
-     * @return array<Action>
-     */
-    private static function roleSwitcherMenuItems(): array
-    {
-        try {
-            $roleNames = Role::query()->pluck('name')->all();
-        } catch (\Throwable $e) {
-            // Roles table may not exist yet on a brand-new install before
-            // the first migrate — fail quiet, not fatal.
-            return [];
-        }
-
-        return array_map(
-            fn (string $roleName): Action => Action::make('switch_role_'.$roleName)
-                ->label(fn (): string => (auth()->user()?->getActiveRoleName() === $roleName ? '✓ ' : '').$roleName)
-                ->icon('heroicon-o-user-circle')
-                ->visible(fn (): bool => auth()->user()?->hasRole($roleName) ?? false)
-                ->action(function () use ($roleName) {
-                    auth()->user()?->update(['active_role' => $roleName]);
-
-                    // The chosen role may live in the OTHER panel (e.g. admin -> Менеджер):
-                    // go to that panel's home instead of back to the old page.
-                    return redirect(RolePanels::homeUrl(RolePanels::idForRole($roleName)));
-                }),
-            $roleNames,
-        );
     }
 }

@@ -95,6 +95,14 @@ class UserResource extends Resource
                 ->preload()
                 ->searchable()
                 ->helperText('Користувач може мати кілька ролей одночасно. Самі ролі та їх права доступу налаштовуються на сторінці "Ролі".'),
+
+            Select::make('positions')
+                ->label('Посади')
+                ->relationship('positions', 'name')
+                ->multiple()
+                ->preload()
+                ->searchable()
+                ->helperText('Посада не залежить від ролі; їх може бути кілька. Синхронізація зі старою CRM посади не змінює.'),
         ]);
     }
 
@@ -159,6 +167,13 @@ class UserResource extends Resource
                     ->label('Ролі')
                     ->badge()
                     ->separator(','),
+
+                TextColumn::make('positions.name')
+                    ->label('Посади')
+                    ->badge()
+                    ->color('gray')
+                    ->separator(',')
+                    ->placeholder('—'),
 
                 TextColumn::make('legacy_id')
                     ->label('Зі старої БД')

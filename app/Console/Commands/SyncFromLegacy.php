@@ -14,6 +14,8 @@ use Illuminate\Console\Command;
  * statistics (created / updated / skipped). Safe to run multiple times —
  * all mappers use idempotent upserts keyed on legacy_id.
  *
+ * !!! СИНХРОНІЗАЦІЯ ПОВИННА ЙТИ ПОСТІЙНО, раз на годину швидким режимом, раз на добу повним. Читай docs/SYNC.md. !!!
+ *
  * Used in two ways:
  *   1. Manually from the admin UI ("Синхронізувати все зараз" button).
  *   2. Automatically by the scheduler every minute when auto-sync is ON.
@@ -75,8 +77,8 @@ class SyncFromLegacy extends Command
             }
         }
 
-        // Швидкий режим: за розкладом — лише останні рядки; повний — раз на добу
-        // (щоб зміни в старих записах теж доїхали) і при ручному запуску без --quick.
+        // ПРАВИЛО (05.12.2026, див. docs/SYNC.md): за розкладом раз на годину швидкий режим (лише останні записи кожної таблиці),
+        // раз на добу один повний (щоб зміни в старих записах теж доїхали). Ручний запуск без --quick теж повний.
         $quick = (bool) $this->option('quick');
         if ($this->option('scheduled') && ! $this->option('full')) {
             $lastFull = AppSetting::get('sync_last_full_at');
@@ -115,7 +117,7 @@ class SyncFromLegacy extends Command
         }
 
         $this->newLine();
-        $this->info("Done. Total: created={$totalCreated}  updated={$totalUpdated}  skipped={$totalSkipped}");
+        $this->info("Done. Mode=".($quick ? 'quick' : 'FULL')." Total: created={$totalCreated}  updated={$totalUpdated}  skipped={$totalSkipped}");
 
         // Persist the timestamp so the UI can show "last synced X ago".
         AppSetting::set('sync_last_run_at', now()->toIso8601String());

@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+> ⚠️ **СИНХРОНІЗАЦІЯ ЗІ СТАРОЮ CRM: СПЕРШУ ЧИТАЙ `docs/SYNC.md`.** Вона має йти постійно, раз на годину, швидким режимом (останні ~10 днів); повний синк лише один раз або вручну.
+
 > **Спершу:** загальний стандарт документації `../_docs-standard/CORE.md` (підтягується автоматично з `../CLAUDE.md`; якщо ні, прочитай сам). Повний стандарт `../_docs-standard/STANDARD.md` відкривай лише коли створюєш чи реорганізуєш документацію.
 
 
@@ -57,6 +59,7 @@ php artisan schedule:work                           # ⚠️ локально Н
 | [arch/sync-legacy.md](docs/arch/sync-legacy.md) | ЄДИНИЙ спосіб синхронізації (жива стара БД → нова, лише читання), планувальник, мапери, `legacy_id`, міст «Постачальники» → стара CRM, розділення Client/Supplier/Candidate |
 | [arch/hosting.md](docs/arch/hosting.md) | **Деплой: чекліст і команди**, хостинг, crontab (⚠️ `schedule:run` обов'язковий після переїзду) |
 | [arch/access-roles-panels.md](docs/arch/access-roles-panels.md) | Ролі, права (Shield), бокова панель, дві панелі (admin/manager), вхід під користувачем |
+| [arch/positions.md](docs/arch/positions.md) | Посади співробітників (незалежні від ролі), меню/панелі за посадою, сторінка «Панелі» |
 | [arch/conventions.md](docs/arch/conventions.md) | Патерни ресурсів, правила переносу зі старої CRM, UX-принципи, шрифти, зображення |
 | [SCHEDULER.md](docs/SCHEDULER.md) | Фонові завдання і розклад (`routes/console.php`) |
 | [LEGACY-CLEANUP.md](docs/LEGACY-CLEANUP.md) | Що прибрати після відключення старої CRM |

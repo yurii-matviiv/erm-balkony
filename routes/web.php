@@ -222,3 +222,13 @@ Route::post('/impersonate/leave', function (\Illuminate\Http\Request $request) {
             : url('/')
     );
 })->middleware('auth')->name('impersonate.leave');
+
+// ── Стара CRM питає, чи підключений Telegram у менеджера (лише читання, ключ X-Api-Key) ──
+Route::get('/api/legacy/telegram-status', \App\Http\Controllers\LegacyTelegramStatusController::class)
+    ->middleware('throttle:120,1')
+    ->name('legacy.telegram-status');
+
+// ── Вебхук бота «Помічник БТВ» (Telegram → ERM, секрет у заголовку; без CSRF, див. bootstrap/app.php) ──
+Route::post('/api/telegram/tasks-webhook', \App\Http\Controllers\TelegramTasksWebhookController::class)
+    ->middleware('throttle:600,1')
+    ->name('telegram.tasks-webhook');

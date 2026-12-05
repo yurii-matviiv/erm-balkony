@@ -53,4 +53,9 @@
             @endforeach
         </div>
     @endif
+
+    @if (count(\App\Support\PanelBlocks::forUser(auth()->user())) > 1)
+        <h3 class="text-base font-semibold" style="margin:28px 0 12px;">Панелі</h3>
+        <livewire:panel-switcher />
+    @endif
 </x-filament-panels::page>

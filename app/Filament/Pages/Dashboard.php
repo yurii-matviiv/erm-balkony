@@ -59,6 +59,12 @@ class Dashboard extends \Filament\Pages\Dashboard
             return;
         }
 
+        // Хто має вибір між панелями, завжди бачить Дашборд (там блоки «Панелі»),
+        // а не перекидається на перший пункт меню. Решта — як і раніше.
+        if (count(\App\Support\PanelBlocks::forUser($user)) > 1) {
+            return;
+        }
+
         $first = NavigationResolver::resolveForSidebar($user->getActiveRoleName())
             ->flatMap(fn (array $group) => $group['items'])
             // "Додати заявку" is an ACTION shortcut (opens a create modal),

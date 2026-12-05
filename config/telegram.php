@@ -10,6 +10,21 @@ return [
 
     'token' => env('TELEGRAM_BOT_TOKEN'),
 
+    // Окремий бот «Помічник БТВ» (@btv_assistant_bot): завдання й підтвердження менеджерам. Не плутати з ботом заявок.
+    'tasks_token' => env('TELEGRAM_TASKS_BOT_TOKEN'),
+
+    // Ключ, яким стара CRM звертається до ERM (адрес статусу Telegram менеджера). Лише в .env, на обох боках однаковий.
+    'legacy_api_key' => env('TELEGRAM_LEGACY_API_KEY'),
+
+    // Зчитування відповідей бота (Start) за розкладом. Лише на хостингу: локальна копія з тим самим токеном
+    // «вкрала» б відповіді в хостингу. Змінити можна змінною TELEGRAM_POLL_ALLOWED.
+    'poll_allowed' => (bool) env('TELEGRAM_POLL_ALLOWED', env('APP_ENV') === 'production'),
+
+    // Вебхук бота «Помічник БТВ»: Telegram сам одразу стукає на /api/telegram/tasks-webhook (замість опитування getUpdates).
+    // Секрет перевіряється в заголовку X-Telegram-Bot-Api-Secret-Token. Задається лише на хостингу; порожній = вебхук вимкнено
+    // (працює опитування). Підключення: php artisan telegram:webhook set. Документація: docs/modules/telegram.md.
+    'tasks_webhook_secret' => env('TELEGRAM_TASKS_WEBHOOK_SECRET'),
+
     // Чат за замовчуванням (група менеджерів/контрольний чат), якщо чат не вказано явно.
     'default_chat' => env('TELEGRAM_DEFAULT_CHAT_ID'),
 

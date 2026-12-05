@@ -71,6 +71,55 @@ class TelegramSender
         }
     }
 
+    /**
+     * Довільний метод Bot API (getUpdates, answerCallbackQuery...). Повертає поле result або null при збої.
+     * Не кидає винятків, токен у лог не потрапляє.
+     */
+    public function call(string $method, array $params = [], ?string $token = null): mixed
+    {
+        if (! $this->enabled($token)) {
+            return null;
+        }
+
+        try {
+            $response = Http::asForm()
+                ->timeout((int) config('telegram.timeout', 5))
+                ->post('https://api.telegram.org/bot'.($token ?? config('telegram.token')).'/'.$method, $params);
+
+            if (! $response->successful()) {
+                Log::warning('Telegram: метод не виконано', [
+                    'method' => $method,
+                    'status' => $response->status(),
+                    'description' => $response->json('description'),
+                ]);
+
+                return null;
+            }
+
+            return $response->json('result') ?? true;
+        } catch (\Throwable $e) {
+            Log::warning('Telegram: збій запиту', ['method' => $method, 'error' => $e::class]);
+
+            return null;
+        }
+    }
+
+    /**
+     * Повідомлення з однією кнопкою-підтвердженням (callback_data). Повертає message_id або null.
+     */
+    public function sendWithButton(string $html, string|int $chatId, string $buttonText, string $callbackData, ?string $token = null): ?int
+    {
+        $result = $this->call('sendMessage', [
+            'chat_id' => $chatId,
+            'parse_mode' => 'HTML',
+            'text' => $this->sanitize($html),
+            'disable_web_page_preview' => true,
+            'reply_markup' => json_encode(['inline_keyboard' => [[['text' => $buttonText, 'callback_data' => $callbackData]]]]),
+        ], $token);
+
+        return is_array($result) ? ($result['message_id'] ?? null) : null;
+    }
+
     /** Лишає лише дозволені Telegram теги (як у сайті, LeadNotifier). */
     public function sanitize(string $html): string
     {

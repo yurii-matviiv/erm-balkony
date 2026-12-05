@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // «Повернутись у свій акаунт» лише повертає у власний акаунт, шкоди від підробленого
         // запиту немає; без CSRF-токена кнопка не ламається на застарілій сторінці (419).
-        $middleware->preventRequestForgery(except: ['impersonate/leave']);
+        $middleware->preventRequestForgery(except: ['impersonate/leave', 'api/telegram/tasks-webhook']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
