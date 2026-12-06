@@ -91,6 +91,7 @@ class ManagerConfirmations extends Page implements HasTable
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->reorder()->orderBy('id'))
             ->paginated(false)
             ->striped()
+            ->recordUrl(fn (User $record): string => TelegramUserActivity::getUrl(['user' => $record->id]))
             ->columns([
                 TextColumn::make('name')
                     ->label('Користувач')
@@ -99,7 +100,8 @@ class ManagerConfirmations extends Page implements HasTable
                 TextColumn::make('roles_list')
                     ->label('Роль')
                     ->badge()
-                    ->getStateUsing(fn (User $record): array => $record->roles->pluck('name')->intersect(self::ROLES)->values()->all()),
+                    // Лише одна (головна) роль, щоб таблиця не розтягувалась; усі ролі — у профілі.
+                    ->getStateUsing(fn (User $record): ?string => $record->roles->pluck('name')->intersect(self::ROLES)->first()),
 
                 IconColumn::make('telegram_chat_id')
                     ->label('Telegram')
@@ -116,19 +118,14 @@ class ManagerConfirmations extends Page implements HasTable
                     ->formatStateUsing(fn ($state): string => $state->timezone('Europe/Kyiv')->format('d.m.Y H:i'))
                     ->placeholder('—'),
 
-                // Головний індикатор: коли востаннє натискав щось у повідомленнях бота.
+                // Активність з ботом коротко; подробиці по днях — у профілі (клік по рядку).
                 TextColumn::make('last_click_at')
-                    ->label('Остання активність')
-                    ->formatStateUsing(fn ($state): string => Carbon::parse($state)->timezone('Europe/Kyiv')->format('d.m.Y H:i'))
-                    ->description(fn ($state): ?string => $state ? Carbon::parse($state)->diffForHumans() : null)
-                    ->placeholder('ще не натискав'),
-
-                TextColumn::make('activity_10d')
-                    ->label('За 10 днів: повідомлень / натискань')
-                    ->getStateUsing(fn (User $record): string => ($record->messages_10d ?? 0).' / '.($record->clicks_10d ?? 0))
+                    ->label('Активність')
+                    ->formatStateUsing(fn ($state): string => Carbon::parse($state)->timezone('Europe/Kyiv')->format('d.m H:i'))
+                    ->placeholder('—')
                     ->badge()
-                    ->color(fn (User $record): string => ($record->messages_10d ?? 0) === 0 ? 'gray' : (($record->clicks_10d ?? 0) === 0 ? 'danger' : 'success'))
-                    ->tooltip('Скільки повідомлень бот надіслав працівнику і скільки разів він натиснув кнопку чи посилання. Червоне: повідомлення були, натискань немає.'),
+                    ->color(fn (User $record): string => ($record->messages_10d ?? 0) > 0 && ($record->clicks_10d ?? 0) === 0 ? 'danger' : 'gray')
+                    ->tooltip(fn (User $record): string => 'Останнє натискання. За 10 днів: повідомлень '.($record->messages_10d ?? 0).', натискань '.($record->clicks_10d ?? 0)),
 
                 TextColumn::make('sent_count')->label('Надіслано'),
                 TextColumn::make('confirmed_count')->label('Підтверджено'),
