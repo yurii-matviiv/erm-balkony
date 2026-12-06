@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Models\TelegramReport;
 use App\Models\TelegramReportSend;
 use App\Models\User;
+use App\Services\Telegram\BotActivity;
 use App\Services\Telegram\TelegramSender;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -18,7 +19,7 @@ class ReportDispatcher
 {
     public const CATCH_UP_MINUTES = 30;
 
-    public function __construct(private TelegramSender $telegram) {}
+    public function __construct(private TelegramSender $telegram, private BotActivity $activity) {}
 
     /** Запуск із планувальника: усі увімкнені звіти, чий час настав. Повертає кількість відправлених повідомлень. */
     public function runDue(?CarbonImmutable $now = null): int
@@ -106,7 +107,12 @@ class ReportDispatcher
             // Тип може повернути одне повідомлення або кілька (messages), наприклад «твої» і «спільні» дзвінки.
             $ok = true;
             foreach ($payload['messages'] ?? [$payload] as $message) {
-                $ok = $this->telegram->sendWithKeyboard($message['text'], $user->telegram_chat_id, $message['keyboard'] ?? [], (string) $token) && $ok;
+                $message = $this->activity->track($message, $user, $report->type);
+                $sent = $this->telegram->sendWithKeyboard($message['text'], $user->telegram_chat_id, $message['keyboard'], (string) $token);
+                if ($sent) {
+                    $this->activity->message($user, $report->type);
+                }
+                $ok = $sent && $ok;
             }
 
             if ($ok) {

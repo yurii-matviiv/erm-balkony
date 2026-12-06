@@ -82,6 +82,12 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(Order::class, 'installer_id');
     }
 
+    /** Активність з ботом «АІ-помічник БТВ» (message / click). */
+    public function telegramBotEvents(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(TelegramBotEvent::class);
+    }
+
     public function telegramConfirmations(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(TelegramConfirmation::class);

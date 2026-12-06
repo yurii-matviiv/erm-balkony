@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\TelegramReport;
 use App\Models\User;
 use App\Services\Reports\ReportRegistry;
+use App\Services\Telegram\BotActivity;
 use App\Services\Telegram\TelegramSender;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -56,8 +57,15 @@ class ReportsPreview extends Command
         }
 
         $ok = true;
+        $activity = app(BotActivity::class);
         foreach ($messages as $m) {
-            $ok = $telegram->sendWithKeyboard($m['text'], $to->telegram_chat_id, $m['keyboard'] ?? [], (string) config('telegram.tasks_token')) && $ok;
+            // Як у справжній розсилці: посилання рахують натискання одержувача, відправка йде в журнал активності.
+            $m = $activity->track($m, $to, $report->type);
+            $sent = $telegram->sendWithKeyboard($m['text'], $to->telegram_chat_id, $m['keyboard'], (string) config('telegram.tasks_token'));
+            if ($sent) {
+                $activity->message($to, $report->type);
+            }
+            $ok = $sent && $ok;
         }
         $ok ? $this->info('Надіслано.') : $this->error('Telegram не прийняв.');
 

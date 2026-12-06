@@ -76,6 +76,7 @@ class TelegramConfirmations
         }
 
         $row->update(['telegram_message_id' => $messageId, 'sent_at' => now()]);
+        app(BotActivity::class)->message($user, 'confirmation');
 
         return $row;
     }
@@ -204,6 +205,7 @@ class TelegramConfirmations
         if (! $row->confirmed_at) {
             $row->update(['confirmed_at' => now()]);
         }
+        app(BotActivity::class)->click($row->user, 'confirmation', 'confirm:'.$row->id);
 
         $this->telegram->call('answerCallbackQuery', ['callback_query_id' => $callback['id'], 'text' => 'Прийнято ✅'], $this->token());
         $this->telegram->call('editMessageText', [
