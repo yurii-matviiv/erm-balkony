@@ -80,6 +80,13 @@ Schedule::command('conversions:report --previous')
     ->withoutOverlapping()
     ->runInBackground();
 
+// Копія вчорашнього звіту помічнику власника (CONVERSIONS_REPORT_USER_IDS) особисто в бот ERM, 08:00 за Осло.
+Schedule::command('conversions:report --previous --users')
+    ->dailyAt('08:00')
+    ->timezone('Europe/Oslo')
+    ->withoutOverlapping()
+    ->runInBackground();
+
 /*
  * Customer Match lists (Google Ads): classify clients and upload only changes.
  * Once a day at night, at a minute that does not coincide with the 5/15-minute

@@ -89,6 +89,9 @@ return [
         // Кнопки-посилання на заявки ведуть сюди (на хостингу, не на локальну копію).
         'erm_url' => env('CONVERSIONS_REPORT_ERM_URL', 'https://erm.balkony-vikna.kyiv.ua'),
         'max_buttons' => 30,
+        // Копія звіту працівникам ERM (помічник власника) особисто в бот ERM «Помічник БТВ» (telegram.tasks_token),
+        // на users.telegram_chat_id (підключення на сторінці «Підтвердження менеджерів»). id користувачів ERM через кому.
+        'user_ids' => env('CONVERSIONS_REPORT_USER_IDS', ''),
     ],
 
     'batch_size' => 200,
