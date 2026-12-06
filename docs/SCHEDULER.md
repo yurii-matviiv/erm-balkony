@@ -25,7 +25,7 @@ cron (раз на хвилину)  →  php artisan schedule:run  →  routes/co
 | Команда | Розклад | Примітка |
 |---|---|---|
 | `sync:legacy --scheduled` | кожні 5 хв | виходить одразу, якщо автосинк вимкнено тумблером; пише heartbeat `sync_scheduler_tick_at` (сторінка синхронізації червоніє, якщо його нема понад 15 хв). Локально його запускає завдання Windows, див. `docs/arch/sync-legacy.md` |
-| `conversions:report` | щодня 00:10 за Києвом | Telegram-звіт про конверсії за закритий день; виходить одразу, поки `CONVERSIONS_REPORT_ENABLED` не true (лише хостинг) або mode = off |
+| `conversions:report` / `conversions:report --previous` | щодня 21:05 і 09:00 за Осло (час власника) | Telegram-звіт про конверсії: увечері проміжний за сьогодні, вранці за вчорашній закритий день; виходить одразу, поки `CONVERSIONS_REPORT_ENABLED` не true (лише хостинг) або mode = off |
 | `telegram:poll` | щохвилини | Зчитує Start і натискання кнопок бота «Помічник БТВ» (підключення Telegram менеджерами). Виходить одразу, якщо `TELEGRAM_POLL_ALLOWED` не true (локально вимкнено), бот не налаштований або підключено вебхук (`TELEGRAM_TASKS_WEBHOOK_SECRET`, див. docs/modules/telegram.md) |
 | `conversions:run` | кожні 15 хв | виходить одразу, поки mode = off; перед відправкою звіряє gclid (Binotel/інші заявки клієнта), відправляє лише у вікнах відправки (19:00, 21:00, 23:45 Kyiv; налаштовується), кваліфіковані дзвінки без gclid чекають до останнього вікна |
 | `audience:run` | щодня 03:22 | Customer Match |

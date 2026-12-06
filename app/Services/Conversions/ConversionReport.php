@@ -110,7 +110,8 @@ class ConversionReport
         }
 
         $lines = [];
-        $lines[] = '📊 <b>Конверсії Google Ads — '.$d['date']->format('d.m.Y').'</b>';
+        $lines[] = '📊 <b>Конверсії Google Ads — '.$d['date']->format('d.m.Y').'</b>'
+            .(! empty($d['partial']) ? ' (проміжний, день ще триває)' : '');
         $lines[] = $problems === [] ? '✅ Проблем немає' : '⚠️ <b>Потрібна увага:</b> '.implode('; ', $problems);
 
         if (! $live) {

@@ -9,12 +9,13 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
 /**
- * Щоденний звіт про конверсії Google Ads у Telegram. Планувальник запускає після закриття дня (00:10 за Києвом),
+ * Звіт про конверсії Google Ads у Telegram. Планувальник запускає двічі на день: увечері проміжний за сьогодні
+ * і вранці (--previous) підсумковий за вчора; час у routes/console.php.
  * на хостингу вмикається CONVERSIONS_REPORT_ENABLED=true. docs/modules/integrations.md
  */
 class ConversionsReport extends Command
 {
-    protected $signature = 'conversions:report {--date= : день за Києвом (YYYY-MM-DD); за замовчуванням закритий день (до 06:00) або сьогодні} {--force : ігнорувати вимикач і режим off} {--dry : лише показати текст, нічого не надсилати}';
+    protected $signature = 'conversions:report {--date= : день за Києвом (YYYY-MM-DD); за замовчуванням закритий день (до 06:00) або сьогодні} {--previous : звіт за вчорашній (закритий) день за Києвом} {--force : ігнорувати вимикач і режим off} {--dry : лише показати текст, нічого не надсилати}';
 
     protected $description = 'Telegram: щоденний звіт про конверсії Google Ads (скільки відправлено, прийнято, з gclid і без)';
 
@@ -30,9 +31,12 @@ class ConversionsReport extends Command
         $now = CarbonImmutable::now($tz);
         $day = $this->option('date')
             ? CarbonImmutable::parse((string) $this->option('date'), $tz)
-            : ($now->hour < 6 ? $now->subDay() : $now);
+            : ($this->option('previous') || $now->hour < 6 ? $now->subDay() : $now);
 
-        $text = $report->message($report->forDay($day, ConversionSettings::mode()));
+        $data = $report->forDay($day, ConversionSettings::mode());
+        $data['partial'] = $day->isSameDay($now);
+
+        $text = $report->message($data);
 
         if ($this->option('dry')) {
             $this->line($text);

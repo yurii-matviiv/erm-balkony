@@ -63,12 +63,20 @@ Schedule::command('conversions:run')
     ->runInBackground();
 
 /*
- * Щоденний звіт про конверсії в Telegram після закриття дня (останнє вікно відправки 23:45 за Києвом).
+ * Звіт про конверсії в Telegram двічі на день, час власника (Осло, на годину менше від Києва):
+ * 21:05 — проміжний за сьогодні (після вікна відправки 21:00 за Києвом = 20:00 Осло; вікно 23:45 ще в черзі),
+ * 09:00 — підсумковий за вчорашній закритий день (--previous).
  * Команда сама виходить, поки CONVERSIONS_REPORT_ENABLED не true (лише хостинг) або mode = off.
  */
 Schedule::command('conversions:report')
-    ->dailyAt('00:10')
-    ->timezone('Europe/Kyiv')
+    ->dailyAt('21:05')
+    ->timezone('Europe/Oslo')
+    ->withoutOverlapping()
+    ->runInBackground();
+
+Schedule::command('conversions:report --previous')
+    ->dailyAt('09:00')
+    ->timezone('Europe/Oslo')
     ->withoutOverlapping()
     ->runInBackground();
 
