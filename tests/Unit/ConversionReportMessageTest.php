@@ -49,7 +49,7 @@ class ConversionReportMessageTest extends TestCase
 
         $this->assertCount(2, $rows);
         $this->assertSame('30.11 · #17223', $rows[0][0]['text']);
-        $this->assertStringEndsWith('/admin/leads/17223/edit', $rows[0][0]['url']);
+        $this->assertStringEndsWith('/enquiry/17223', $rows[0][0]['url']);
     }
 
     public function test_empty_day(): void

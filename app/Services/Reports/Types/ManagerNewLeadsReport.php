@@ -6,6 +6,7 @@ use App\Models\Lead;
 use App\Models\TelegramReport;
 use App\Models\User;
 use App\Services\Reports\ReportType;
+use App\Support\CrmLinks;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\TextInput;
 
@@ -65,11 +66,10 @@ class ManagerNewLeadsReport implements ReportType
             'Кнопка відкриває заявку в ERM 👇',
         ]);
 
-        $base = rtrim((string) config('conversions.report.erm_url', 'https://erm.balkony-vikna.kyiv.ua'), '/');
         // Telegram показує текст кнопки в один рядок: дата · номер · клієнт.
         $keyboard = $leads->map(fn (Lead $l) => [[
             'text' => $l->created_at->format('d.m').' · #'.$l->id.' · '.mb_strimwidth($l->client?->full_name ?? 'Без імені', 0, 32, '…'),
-            'url' => $base.'/manager/leads/'.$l->id.'/edit',
+            'url' => CrmLinks::lead((int) ($l->legacy_id ?? $l->id)),
         ]])->all();
 
         return ['text' => $text, 'keyboard' => $keyboard];

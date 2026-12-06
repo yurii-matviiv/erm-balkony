@@ -29,7 +29,7 @@ Route::get('/', function () {
 // сторінку-оголошення (умови вакансії + кнопка "Перейти до форми") —
 // вона вестиме саме на /vacancy/{slug}, цей контролер міняти не доведеться.
 // Натискання посилань у повідомленнях АІ-помічника (облік активності, App\Services\Telegram\BotActivity).
-Route::get('/tg/go', \App\Http\Controllers\TelegramGoController::class)->middleware('signed')->name('tg.go');
+Route::get('/tg/go', \App\Http\Controllers\TelegramGoController::class)->name('tg.go');
 
 Route::get('/vacancy/{slug}', [\App\Http\Controllers\Public\VacancyFormController::class, 'show'])
     ->name('vacancy-form.show');

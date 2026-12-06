@@ -60,7 +60,7 @@ class MissedCallsReport implements ReportType
             [$shared, 'Спільні пропущені (без менеджера)', '📢 Менеджера в цих клієнтів немає, це повідомлення отримали всі. Хто вільний, передзвоніть і візьміть клієнта на себе.'],
         ] as [$items, $title, $intro]) {
             foreach (array_chunk($items, 8) as $n => $chunk) {
-                $messages[] = ['text' => $this->service->message($chunk, $kyiv, $title.($n > 0 ? ' (продовження)' : ''), $n === 0 ? $intro : null, 'manager'), 'keyboard' => []];
+                $messages[] = ['text' => $this->service->message($chunk, $kyiv, $title.($n > 0 ? ' (продовження)' : ''), $n === 0 ? $intro : null, 'legacy'), 'keyboard' => []];
             }
         }
 

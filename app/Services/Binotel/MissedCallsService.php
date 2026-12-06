@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\Lead;
 use App\Models\Order;
 use App\Models\User;
+use App\Support\CrmLinks;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -153,7 +154,7 @@ class MissedCallsService
 
     /**
      * Текст для Telegram (HTML). Порожній рядок, якщо нічого показувати.
-     * $title/$intro — заголовок і пояснення (звіти АІ-помічника: «твої» / «спільні»), $panel — admin або manager (посилання).
+     * $title/$intro — заголовок і пояснення (звіти АІ-помічника: «твої» / «спільні»), $panel — admin, manager або legacy (стара CRM) для посилань.
      */
     public function message(array $items, CarbonImmutable $now, ?string $title = null, ?string $intro = null, string $panel = 'admin'): string
     {
@@ -188,9 +189,9 @@ class MissedCallsService
 
             if ($i['lead']) {
                 $lead = $i['lead'];
-                $lines[] = '✅ <b>Внесений у CRM:</b> <a href="'.$e("$base/leads/{$lead->id}/edit").'">заявка №'.$lead->id.'</a>, '.$e($this->leadStatus($lead));
+                $lines[] = '✅ <b>Внесений у CRM:</b> <a href="'.$e($panel === 'legacy' ? CrmLinks::lead((int) ($lead->legacy_id ?? $lead->id)) : "$base/leads/{$lead->id}/edit").'">заявка №'.$lead->id.'</a>, '.$e($this->leadStatus($lead));
                 if ($i['order']) {
-                    $lines[] = '📦 <b>Замовлення:</b> <a href="'.$e("$base/orders/{$i['order']->id}/edit").'">№'.$i['order']->id.'</a>, '.$e($this->orderStage($i['order']));
+                    $lines[] = '📦 <b>Замовлення:</b> <a href="'.$e($panel === 'legacy' ? CrmLinks::order((int) ($i['order']->legacy_id ?? $i['order']->id)) : "$base/orders/{$i['order']->id}/edit").'">№'.$i['order']->id.'</a>, '.$e($this->orderStage($i['order']));
                 }
             } elseif ($client) {
                 $lines[] = '✅ <b>Клієнт є в CRM</b>, заявок немає';

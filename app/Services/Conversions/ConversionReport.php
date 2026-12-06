@@ -4,6 +4,7 @@ namespace App\Services\Conversions;
 
 use App\Models\ConversionOutbox;
 use App\Models\Lead;
+use App\Support\CrmLinks;
 use Carbon\CarbonImmutable;
 
 /**
@@ -55,7 +56,7 @@ class ConversionReport
             ->whereIn('stage', Lead::PRE_QUALIFIED_STAGES)
             ->where('created_at', '>=', now()->subDays($newDays));
         $unaccepted = (clone $hanging)->whereNull('manager_id')->orderBy('id')->pluck('id');
-        $acceptedNew = (clone $hanging)->whereNotNull('manager_id')->orderBy('created_at')->get(['id', 'created_at']);
+        $acceptedNew = (clone $hanging)->whereNotNull('manager_id')->orderBy('created_at')->get(['id', 'legacy_id', 'created_at']);
 
         $stuck = $live ? ConversionOutbox::query()
             ->where('status', ConversionOutbox::STATUS_SENT)
@@ -89,7 +90,7 @@ class ConversionReport
             'stuck' => $stuck,
             'unaccepted_ids' => $unaccepted->all(),
             'accepted_new' => $acceptedNew->count(),
-            'accepted_new_leads' => $acceptedNew->map(fn (Lead $l) => ['id' => $l->id, 'date' => $l->created_at?->format('d.m')])->all(),
+            'accepted_new_leads' => $acceptedNew->map(fn (Lead $l) => ['id' => $l->id, 'legacy_id' => $l->legacy_id ?? $l->id, 'date' => $l->created_at?->format('d.m')])->all(),
             'new_days' => $newDays,
         ];
     }
@@ -174,12 +175,11 @@ class ConversionReport
      */
     public function keyboard(array $d): array
     {
-        $base = rtrim((string) config('conversions.report.erm_url'), '/');
         $max = (int) config('conversions.report.max_buttons', 30);
 
         $buttons = array_map(fn (array $l) => [
             'text' => "{$l['date']} · #{$l['id']}",
-            'url' => $base.'/admin/leads/'.$l['id'].'/edit',
+            'url' => CrmLinks::lead((int) ($l['legacy_id'] ?? $l['id'])),
         ], array_slice($d['accepted_new_leads'] ?? [], 0, $max));
 
         return array_chunk($buttons, 2);

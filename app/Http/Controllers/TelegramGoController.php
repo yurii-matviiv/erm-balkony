@@ -2,21 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use App\Services\Telegram\BotActivity;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-/** Натискання посилання з повідомлення АІ-помічника: записати й переслати далі. Адреса підписана (middleware signed). */
+/** Натискання посилання з повідомлення АІ-помічника: перевірити підпис, записати й переслати далі (BotActivity). */
 class TelegramGoController extends Controller
 {
     public function __invoke(Request $request, BotActivity $activity): RedirectResponse
     {
-        $user = User::find((int) $request->query('u'));
-        $to = (string) $request->query('to');
+        $params = array_map('strval', $request->only(['l', 'u', 's', 'to']));
+        abort_unless(hash_equals($activity->signature($params), (string) $request->query('sig')), 403);
 
-        if ($user) {
-            $activity->click($user, $request->query('s'), parse_url($to, PHP_URL_PATH) ?: $to);
+        $to = $params['to'] ?? '';
+        if ($user = $activity->resolveUser($params)) {
+            $activity->click($user, $params['s'] ?? null, $to);
         }
 
         return redirect()->away($to);

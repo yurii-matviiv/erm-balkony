@@ -28,6 +28,12 @@ return [
     // Розсилка звітів зі сторінки «Звіти в Telegram» (reports:dispatch). Лише на хостингу, щоб локальна копія не дублювала.
     'reports_allowed' => (bool) env('TELEGRAM_REPORTS_ALLOWED', env('APP_ENV') === 'production'),
 
+    // Посилання на заявки в повідомленнях АІ-помічника ведуть у стару CRM, поки менеджери працюють там (App\Support\CrmLinks).
+    'legacy_crm_url' => env('TELEGRAM_LEGACY_CRM_URL', 'https://erm.xn----7sbbb0cbercgc8m.kiev.ua'),
+
+    // Облік натискань (/tg/go) завжди на хостингу нової ERM, навіть для тестів з локальної копії (локальна адреса з телефона не відкривається).
+    'tracking_url' => env('TELEGRAM_TRACKING_URL', 'https://erm.balkony-vikna.kyiv.ua'),
+
     // Чат за замовчуванням (група менеджерів/контрольний чат), якщо чат не вказано явно.
     'default_chat' => env('TELEGRAM_DEFAULT_CHAT_ID'),
 
