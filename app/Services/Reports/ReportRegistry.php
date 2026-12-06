@@ -4,6 +4,7 @@ namespace App\Services\Reports;
 
 use App\Services\Reports\Types\ConversionsReport;
 use App\Services\Reports\Types\ManagerNewLeadsReport;
+use App\Services\Reports\Types\MissedCallsReport;
 
 /** Довідник типів звітів у Telegram (ключ => клас). Ключ зберігається в telegram_reports.type. */
 class ReportRegistry
@@ -11,6 +12,7 @@ class ReportRegistry
     public const TYPES = [
         'conversions' => ConversionsReport::class,
         'manager_new_leads' => ManagerNewLeadsReport::class,
+        'missed_calls' => MissedCallsReport::class,
     ];
 
     public static function make(string $type): ?ReportType

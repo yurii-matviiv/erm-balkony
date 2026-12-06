@@ -15,13 +15,16 @@ use Illuminate\Console\Command;
  */
 class ReportsPreview extends Command
 {
-    protected $signature = 'reports:preview {report : id звіту} {--as= : id працівника, для якого будувати} {--to= : id користувача, якому надіслати} {--dry : лише показати текст}';
+    protected $signature = 'reports:preview {report : id звіту} {--as= : id працівника, для якого будувати} {--to= : id користувача, якому надіслати} {--dry : лише показати текст} {--any-day : ігнорувати «лише робочі дні» (перевірка у вихідні)}';
 
     protected $description = 'Telegram: надіслати звіт так, ніби його отримує інший працівник (для перевірки)';
 
     public function handle(TelegramSender $telegram): int
     {
         $report = TelegramReport::findOrFail($this->argument('report'));
+        if ($this->option('any-day')) {
+            $report->options = array_merge((array) $report->options, ['workdays_only' => false]);
+        }
         $as = $this->option('as') ? User::findOrFail($this->option('as')) : null;
         $payload = ReportRegistry::make($report->type)?->build($report, CarbonImmutable::now(), $as);
 
@@ -31,10 +34,15 @@ class ReportsPreview extends Command
             return self::SUCCESS;
         }
 
+        $messages = $payload['messages'] ?? [$payload];
+
         if ($this->option('dry')) {
-            $this->line($payload['text']);
-            foreach ($payload['keyboard'] as $row) {
-                $this->line(implode('   ', array_map(fn ($b) => "[{$b['text']}] {$b['url']}", $row)));
+            foreach ($messages as $m) {
+                $this->line($m['text']);
+                foreach ($m['keyboard'] ?? [] as $row) {
+                    $this->line(implode('   ', array_map(fn ($b) => "[{$b['text']}] {$b['url']}", $row)));
+                }
+                $this->line('──────────');
             }
 
             return self::SUCCESS;
@@ -47,7 +55,10 @@ class ReportsPreview extends Command
             return self::FAILURE;
         }
 
-        $ok = $telegram->sendWithKeyboard($payload['text'], $to->telegram_chat_id, $payload['keyboard'], (string) config('telegram.tasks_token'));
+        $ok = true;
+        foreach ($messages as $m) {
+            $ok = $telegram->sendWithKeyboard($m['text'], $to->telegram_chat_id, $m['keyboard'] ?? [], (string) config('telegram.tasks_token')) && $ok;
+        }
         $ok ? $this->info('Надіслано.') : $this->error('Telegram не прийняв.');
 
         return $ok ? self::SUCCESS : self::FAILURE;

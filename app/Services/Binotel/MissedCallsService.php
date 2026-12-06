@@ -6,6 +6,7 @@ use App\Models\BinotelAccount;
 use App\Models\Client;
 use App\Models\Lead;
 use App\Models\Order;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -144,15 +145,29 @@ class MissedCallsService
             ->first();
     }
 
-    /** Текст для Telegram (HTML). Порожній рядок, якщо нічого показувати. */
-    public function message(array $items, CarbonImmutable $now): string
+    /** Відповідальний менеджер дзвінка: із замовлення, інакше із заявки, інакше null. */
+    public function managerOf(array $item): ?User
+    {
+        return $item['order']?->manager ?? $item['lead']?->manager;
+    }
+
+    /**
+     * Текст для Telegram (HTML). Порожній рядок, якщо нічого показувати.
+     * $title/$intro — заголовок і пояснення (звіти АІ-помічника: «твої» / «спільні»), $panel — admin або manager (посилання).
+     */
+    public function message(array $items, CarbonImmutable $now, ?string $title = null, ?string $intro = null, string $panel = 'admin'): string
     {
         if (! $items) {
             return '';
         }
         $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
-        $base = config('missed_calls.erm_url');
-        $lines = ['📵 <b>Незакриті пропущені дзвінки: '.count($items).'</b>', 'Перевірка '.$now->setTimezone(config('missed_calls.timezone'))->format('d.m H:i'), ''];
+        $base = config('missed_calls.erm_url').'/'.$panel;
+        $lines = ['📵 <b>'.($title ?? 'Незакриті пропущені дзвінки').': '.count($items).'</b>'];
+        if ($intro) {
+            $lines[] = $intro;
+        }
+        $lines[] = 'Перевірка '.$now->setTimezone(config('missed_calls.timezone'))->format('d.m H:i');
+        $lines[] = '';
 
         foreach ($items as $i) {
             $client = $i['client'];
@@ -173,9 +188,9 @@ class MissedCallsService
 
             if ($i['lead']) {
                 $lead = $i['lead'];
-                $lines[] = '✅ <b>Внесений у CRM:</b> <a href="'.$e("$base/admin/leads/{$lead->id}/edit").'">заявка №'.$lead->id.'</a>, '.$e($this->leadStatus($lead));
+                $lines[] = '✅ <b>Внесений у CRM:</b> <a href="'.$e("$base/leads/{$lead->id}/edit").'">заявка №'.$lead->id.'</a>, '.$e($this->leadStatus($lead));
                 if ($i['order']) {
-                    $lines[] = '📦 <b>Замовлення:</b> <a href="'.$e("$base/admin/orders/{$i['order']->id}/edit").'">№'.$i['order']->id.'</a>, '.$e($this->orderStage($i['order']));
+                    $lines[] = '📦 <b>Замовлення:</b> <a href="'.$e("$base/orders/{$i['order']->id}/edit").'">№'.$i['order']->id.'</a>, '.$e($this->orderStage($i['order']));
                 }
             } elseif ($client) {
                 $lines[] = '✅ <b>Клієнт є в CRM</b>, заявок немає';
@@ -183,7 +198,7 @@ class MissedCallsService
                 $lines[] = '❌ <b>Не внесений у CRM</b>';
             }
 
-            $manager = $i['order']?->manager ?? $i['lead']?->manager;
+            $manager = $this->managerOf($i);
             $lines[] = '👤 <b>Відповідальний менеджер:</b> '.($manager ? $e($manager->name) : 'немає');
 
             $lines[] = '🏷 Мітки Binotel: '.($i['labels'] === null ? 'недоступні' : ($i['labels'] ? $e(implode(', ', $i['labels'])) : 'немає'));

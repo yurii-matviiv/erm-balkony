@@ -103,7 +103,13 @@ class ReportDispatcher
                 continue;
             }
 
-            if ($this->telegram->sendWithKeyboard($payload['text'], $user->telegram_chat_id, $payload['keyboard'], (string) $token)) {
+            // Тип може повернути одне повідомлення або кілька (messages), наприклад «твої» і «спільні» дзвінки.
+            $ok = true;
+            foreach ($payload['messages'] ?? [$payload] as $message) {
+                $ok = $this->telegram->sendWithKeyboard($message['text'], $user->telegram_chat_id, $message['keyboard'] ?? [], (string) $token) && $ok;
+            }
+
+            if ($ok) {
                 $log($user, 'sent');
                 $delivered++;
             } else {

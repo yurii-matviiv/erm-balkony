@@ -26,7 +26,9 @@ interface ReportType
      * Текст (HTML Telegram) і кнопки-посилання для одного одержувача; null = цьому одержувачу слати нічого.
      * Звіт, однаковий для всіх, ігнорує $user; персональний (менеджеру — його заявки) будується по ньому.
      *
-     * @return array{text: string, keyboard: array<int, array<int, array{text: string, url: string}>>}|null
+     * Кілька повідомлень одному одержувачу: ['messages' => [['text' => ..., 'keyboard' => [...]], ...]].
+     *
+     * @return array<string, mixed>|null
      */
     public function build(TelegramReport $report, CarbonImmutable $now, ?User $user = null): ?array;
 }
