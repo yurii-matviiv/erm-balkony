@@ -88,17 +88,17 @@ class ReportDispatcher
             return 0;
         }
 
-        $payload = $type->build($report, $now);
-        if ($payload === null) {
-            $log(null, 'skipped', 'Звіту за цей час немає');
-
-            return 0;
-        }
-
         $delivered = 0;
         foreach ($recipients as $user) {
             if (blank($user->telegram_chat_id)) {
                 $log($user, 'skipped', 'Не підключив бот «АІ-помічник БТВ»');
+
+                continue;
+            }
+
+            $payload = $type->build($report, $now, $user);
+            if ($payload === null) {
+                $log($user, 'skipped', 'Немає що надсилати');
 
                 continue;
             }

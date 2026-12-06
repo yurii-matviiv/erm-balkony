@@ -3,6 +3,7 @@
 namespace App\Services\Reports\Types;
 
 use App\Models\TelegramReport;
+use App\Models\User;
 use App\Services\Conversions\ConversionReport;
 use App\Services\Conversions\ConversionSettings;
 use App\Services\Reports\ReportType;
@@ -33,7 +34,7 @@ class ConversionsReport implements ReportType
         ];
     }
 
-    public function build(TelegramReport $report, CarbonImmutable $now): ?array
+    public function build(TelegramReport $report, CarbonImmutable $now, ?User $user = null): ?array
     {
         $tz = (string) config('conversions.timezone', 'Europe/Kyiv');
         $kyivNow = $now->setTimezone($tz);
