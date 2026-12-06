@@ -43,6 +43,9 @@ class ConversionsReport implements ReportType
         $data = $this->report->forDay($day, ConversionSettings::mode());
         $data['partial'] = $day->isSameDay($kyivNow);
 
-        return ['text' => $this->report->message($data), 'keyboard' => $this->report->keyboard($data)];
+        // Ранковий звіт за вчора для керівників: жирний заголовок зверху (рішення власника 06.12.2026). Бот Claude (conversions:report) без нього.
+        $header = $data['partial'] ? '' : "<b>Щоденний ранковий звіт</b>\n\n";
+
+        return ['text' => $header.$this->report->message($data), 'keyboard' => $this->report->keyboard($data)];
     }
 }
