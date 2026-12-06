@@ -224,7 +224,7 @@ class TelegramConfirmations
 
         $text = "🙋 <b>Запит на функцію</b>\n\n"
             .'<b>'.e(trim($user->name.' '.$user->last_name)).'</b>'
-            .($user->roles->isNotEmpty() ? ' ('.e($user->roles->pluck('name')->implode(', ')).')' : '')
+            .(($role = $user->roles->pluck('name')->intersect(self::ROLES)->first() ?? $user->roles->first()?->name) ? ' ('.e($role).')' : '')
             ."\nхоче отримувати: <b>".e($label).'</b>'
             ."\n\n".now('Europe/Kyiv')->format('d.m.Y H:i').' (Київ). Натиснув кнопку в АІ-помічнику.';
 
@@ -253,7 +253,7 @@ class TelegramConfirmations
 
         $this->notifyOwner("💬 <b>Повідомлення в АІ-помічник</b>\n\n"
             .'<b>'.e(trim($user->name.' '.$user->last_name)).'</b>'
-            .($user->roles->isNotEmpty() ? ' ('.e($user->roles->pluck('name')->implode(', ')).')' : '')
+            .(($role = $user->roles->pluck('name')->intersect(self::ROLES)->first() ?? $user->roles->first()?->name) ? ' ('.e($role).')' : '')
             .' о '.now('Europe/Kyiv')->format('d.m H:i').":\n\n"
             .($kind ? '['.$kind.'] ' : '')
             .($body !== '' ? '«'.e(mb_substr($body, 0, 3000)).'»' : ''));
