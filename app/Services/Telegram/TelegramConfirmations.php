@@ -189,9 +189,62 @@ class TelegramConfirmations
         };
     }
 
+    /** Назви функцій, які працівник може попросити кнопкою (want:{ключ}). */
+    public const FEATURES = ['reminders' => 'нагадування по заявках, які він створює в CRM'];
+
+    /**
+     * Працівник натиснув «Хочу отримати цю функцію»: дякуємо, рахуємо натискання і повідомляємо власника двома шляхами
+     * (бот Claude і АІ-помічник у чат super_admin), щоб не пропустив (рішення власника 06.12.2026).
+     */
+    private function handleFeatureRequest(array $callback, string $feature): ?string
+    {
+        $fromId = (string) ($callback['from']['id'] ?? '');
+        $user = User::with('roles')->where('telegram_chat_id', $fromId)->first();
+        $label = self::FEATURES[$feature] ?? $feature;
+
+        $this->telegram->call('answerCallbackQuery', ['callback_query_id' => $callback['id'], 'text' => 'Дякую! Передав керівнику 👍'], $this->token());
+
+        if ($msg = $callback['message'] ?? null) {
+            $this->telegram->call('editMessageText', [
+                'chat_id' => $fromId,
+                'message_id' => $msg['message_id'],
+                'parse_mode' => 'HTML',
+                'text' => e((string) ($msg['text'] ?? ''))."\n\n✅ <b>Запит надіслано.</b> Керівник підключить функцію і повідомить.",
+            ], $this->token());
+        }
+
+        if (! $user) {
+            return null;
+        }
+
+        app(BotActivity::class)->click($user, 'feature', 'want:'.$feature);
+
+        $text = "🙋 <b>Запит на функцію</b>\n\n"
+            .'<b>'.e(trim($user->name.' '.$user->last_name)).'</b>'
+            .($user->roles->isNotEmpty() ? ' ('.e($user->roles->pluck('name')->implode(', ')).')' : '')
+            ."\nхоче отримувати: <b>".e($label).'</b>'
+            ."\n\n".now('Europe/Kyiv')->format('d.m.Y H:i').' (Київ). Натиснув кнопку в АІ-помічнику.';
+
+        // 1) Бот Claude власнику (той самий, що щоденний звіт конверсій).
+        if (filled($t = config('conversions.report.bot_token'))) {
+            foreach (array_filter(array_map('trim', explode(',', (string) config('conversions.report.chat_id')))) as $chat) {
+                $this->telegram->send($text, $chat, (string) $t);
+            }
+        }
+
+        // 2) АІ-помічник: усім super_admin, які підключили бот.
+        User::role('super_admin')->whereNotNull('telegram_chat_id')->get()
+            ->each(fn (User $admin) => $this->telegram->send($text, $admin->telegram_chat_id, $this->token()));
+
+        return 'feature_requested';
+    }
+
     private function handleCallback(array $callback): ?string
     {
         $data = (string) ($callback['data'] ?? '');
+        if (preg_match('/^want:([a-z_]+)$/', $data, $w)) {
+            return $this->handleFeatureRequest($callback, $w[1]);
+        }
         if (! preg_match('/^confirm:(\d+)$/', $data, $m)) {
             return null;
         }

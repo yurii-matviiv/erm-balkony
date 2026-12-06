@@ -50,7 +50,17 @@ class WelcomeMessage
         $reports = $this->reportsFor($user, $all);
         $token = (string) config('telegram.tasks_token');
 
-        if (! ($text = $this->text($reports)) || blank($to->telegram_chat_id)) {
+        if (blank($to->telegram_chat_id)) {
+            return;
+        }
+
+        // Пропозиція функції «нагадування по заявках»: кнопка → TelegramConfirmations::handleCallback (want:reminders).
+        $this->telegram->sendWithButton(
+            'Також, якщо хочеш, я можу надсилати тобі нагадування по заявках, які ти створюєш у CRM. Якщо тобі це потрібно, натисни кнопку нижче 👇',
+            $to->telegram_chat_id, 'Хочу отримати цю функцію', 'want:reminders', $token
+        );
+
+        if (! ($text = $this->text($reports))) {
             return;
         }
 
@@ -67,11 +77,9 @@ class WelcomeMessage
         $tz = $r->timezone === 'Europe/Oslo' ? 'за Осло' : 'за Києвом';
         $days = ($r->options['workdays_only'] ?? false) ? 'у робочі дні' : 'щодня';
 
+        // Без «N разів на день»: якщо нема чого слати, повідомлення не приходить, не лякаємо кількістю (власник).
         if (count($times) > 3) {
-            $n = count($times);
-            $word = ($n % 10 >= 2 && $n % 10 <= 4 && ($n % 100 < 12 || $n % 100 > 14)) ? 'рази' : 'разів';
-
-            return "{$days} з {$times[0]} до ".end($times)." {$tz} ({$n} {$word} на день)";
+            return "{$days} з {$times[0]} до ".end($times)." {$tz}";
         }
 
         return "{$days} о ".implode(' і ', $times)." {$tz}";
