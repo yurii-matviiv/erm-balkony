@@ -75,6 +75,7 @@ php artisan schedule:work                           # ⚠️ локально Н
 | [modules/recruitment.md](docs/modules/recruitment.md) | Форма набору персоналу, кандидати, аналітика форми |
 | [modules/marketing.md](docs/modules/marketing.md) | Експорт лідів для агентства, **SEO: позиції Google (Search Console)** |
 | [modules/dashboard.md](docs/modules/dashboard.md) | Дашборд |
+| [modules/telegram-reports.md](docs/modules/telegram-reports.md) | Звіти в Telegram: сторінка «Звіти в Telegram», кому/коли за посадами, `reports:dispatch`, типи звітів |
 | [modules/missed-calls.md](docs/modules/missed-calls.md) | Сповіщення в Telegram про незакриті пропущені дзвінки (`calls:missed-notify`, `MissedCallsService`) |
 | [STAGES.md](docs/STAGES.md) | Автоматизація етапів і статусів заявок/замовлень |
 | [STATUS.md](docs/STATUS.md) | Загальний стан проєкту, що зроблено / що в плані |

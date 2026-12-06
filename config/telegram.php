@@ -25,6 +25,9 @@ return [
     // (працює опитування). Підключення: php artisan telegram:webhook set. Документація: docs/modules/telegram.md.
     'tasks_webhook_secret' => env('TELEGRAM_TASKS_WEBHOOK_SECRET'),
 
+    // Розсилка звітів зі сторінки «Звіти в Telegram» (reports:dispatch). Лише на хостингу, щоб локальна копія не дублювала.
+    'reports_allowed' => (bool) env('TELEGRAM_REPORTS_ALLOWED', env('APP_ENV') === 'production'),
+
     // Чат за замовчуванням (група менеджерів/контрольний чат), якщо чат не вказано явно.
     'default_chat' => env('TELEGRAM_DEFAULT_CHAT_ID'),
 

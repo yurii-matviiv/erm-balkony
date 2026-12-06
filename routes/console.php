@@ -81,6 +81,15 @@ Schedule::command('conversions:report --previous')
     ->runInBackground();
 
 /*
+ * Звіти в Telegram ботом ERM за налаштуваннями сторінки «Звіти в Telegram» (кому й коли — у БД, не в коді).
+ * Окремо від conversions:report вище (бот Claude, власнику), той розклад не чіпати.
+ * Щохвилини: шле звіти, чий час настав; пропущений запуск дошлеться протягом 30 хв. docs/modules/telegram-reports.md
+ */
+Schedule::command('reports:dispatch')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+/*
  * Customer Match lists (Google Ads): classify clients and upload only changes.
  * Once a day at night, at a minute that does not coincide with the 5/15-minute
  * jobs above; withoutOverlapping guards against a second instance.
