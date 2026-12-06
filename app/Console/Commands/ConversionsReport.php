@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\User;
 use App\Services\Conversions\ConversionReport;
 use App\Services\Conversions\ConversionSettings;
 use App\Services\Telegram\TelegramSender;
@@ -16,7 +15,7 @@ use Illuminate\Console\Command;
  */
 class ConversionsReport extends Command
 {
-    protected $signature = 'conversions:report {--date= : день за Києвом (YYYY-MM-DD); за замовчуванням закритий день (до 06:00) або сьогодні} {--previous : звіт за вчорашній (закритий) день за Києвом} {--users : надіслати працівникам із CONVERSIONS_REPORT_USER_IDS ботом ERM замість власника} {--force : ігнорувати вимикач і режим off} {--dry : лише показати текст, нічого не надсилати}';
+    protected $signature = 'conversions:report {--date= : день за Києвом (YYYY-MM-DD); за замовчуванням закритий день (до 06:00) або сьогодні} {--previous : звіт за вчорашній (закритий) день за Києвом} {--force : ігнорувати вимикач і режим off} {--dry : лише показати текст, нічого не надсилати}';
 
     protected $description = 'Telegram: щоденний звіт про конверсії Google Ads (скільки відправлено, прийнято, з gclid і без)';
 
@@ -49,22 +48,9 @@ class ConversionsReport extends Command
             return self::SUCCESS;
         }
 
-        if ($this->option('users')) {
-            // Помічник та інші працівники: бот ERM «Помічник БТВ», особистий чат кожного (users.telegram_chat_id).
-            $ids = array_filter(array_map('intval', explode(',', (string) config('conversions.report.user_ids'))));
-            $token = config('telegram.tasks_token');
-            $chats = User::query()->whereIn('id', $ids)->whereNotNull('telegram_chat_id')->pluck('telegram_chat_id')->all();
-
-            if (blank($token) || $chats === []) {
-                $this->error('Немає кому слати: CONVERSIONS_REPORT_USER_IDS порожній, ці користувачі не підключили бот ERM або не задано TELEGRAM_TASKS_BOT_TOKEN.');
-
-                return self::FAILURE;
-            }
-        } else {
-            $token = config('conversions.report.bot_token');
-            // Кілька отримувачів через кому.
-            $chats = array_filter(array_map('trim', explode(',', (string) config('conversions.report.chat_id'))));
-        }
+        $token = config('conversions.report.bot_token');
+        // Кілька отримувачів через кому: власник, помічник.
+        $chats = array_filter(array_map('trim', explode(',', (string) config('conversions.report.chat_id'))));
 
         if (blank($token) || $chats === []) {
             $this->error('Не задано CONVERSIONS_REPORT_BOT_TOKEN і CONVERSIONS_REPORT_CHAT_ID (особистий бот власника). У групу менеджерів звіт не шлемо.');
