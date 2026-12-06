@@ -137,9 +137,11 @@ class TelegramConfirmations
         if (! preg_match('/^\/start link_(\d+)_([a-f0-9]{12})$/', $text, $m)) {
             if (str_starts_with($text, '/start')) {
                 $this->telegram->send('Привіт! Щоб підключити мене, відкрийте CRM і натисніть кнопку «Підключитись».', $chatId, $this->token());
+
+                return null;
             }
 
-            return null;
+            return $this->forwardToOwner($message, $chatId);
         }
 
         $user = User::find((int) $m[1]);
@@ -225,18 +227,52 @@ class TelegramConfirmations
             ."\nхоче отримувати: <b>".e($label).'</b>'
             ."\n\n".now('Europe/Kyiv')->format('d.m.Y H:i').' (Київ). Натиснув кнопку в АІ-помічнику.';
 
-        // 1) Бот Claude власнику (той самий, що щоденний звіт конверсій).
+        $this->notifyOwner($text);
+
+        return 'feature_requested';
+    }
+
+    /**
+     * Працівник написав боту сам (не /start): пересилаємо власнику, щоб бачив, що відбувається, і дякуємо працівнику
+     * (рішення власника 06.12.2026). Рахується як активність. Невідомий чат (не підключений) — без відповіді, як раніше.
+     */
+    private function forwardToOwner(array $message, string $chatId): ?string
+    {
+        $user = User::with('roles')->where('telegram_chat_id', $chatId)->first();
+        if (! $user) {
+            return null;
+        }
+
+        $kinds = ['photo' => '📷 фото', 'voice' => '🎤 голосове', 'video' => '🎬 відео', 'video_note' => '🎬 відеоповідомлення',
+            'document' => '📎 файл', 'sticker' => 'стікер', 'audio' => '🎵 аудіо', 'location' => '📍 геолокація', 'contact' => '👤 контакт'];
+        $body = trim((string) ($message['text'] ?? $message['caption'] ?? ''));
+        $kind = collect($kinds)->first(fn ($label, $key) => isset($message[$key]));
+
+        app(BotActivity::class)->click($user, 'text', mb_substr($body !== '' ? $body : (string) $kind, 0, 250));
+
+        $this->notifyOwner("💬 <b>Повідомлення в АІ-помічник</b>\n\n"
+            .'<b>'.e(trim($user->name.' '.$user->last_name)).'</b>'
+            .($user->roles->isNotEmpty() ? ' ('.e($user->roles->pluck('name')->implode(', ')).')' : '')
+            .' о '.now('Europe/Kyiv')->format('d.m H:i').":\n\n"
+            .($kind ? '['.$kind.'] ' : '')
+            .($body !== '' ? '«'.e(mb_substr($body, 0, 3000)).'»' : ''));
+
+        $this->telegram->send('Дякую, передав ваше повідомлення керівнику 👍', $chatId, $this->token());
+
+        return 'forwarded';
+    }
+
+    /** Повідомити власника двома шляхами, щоб не пропустив: бот Claude і АІ-помічник усім super_admin з підключеним ботом. */
+    private function notifyOwner(string $text): void
+    {
         if (filled($t = config('conversions.report.bot_token'))) {
             foreach (array_filter(array_map('trim', explode(',', (string) config('conversions.report.chat_id')))) as $chat) {
                 $this->telegram->send($text, $chat, (string) $t);
             }
         }
 
-        // 2) АІ-помічник: усім super_admin, які підключили бот.
         User::role('super_admin')->whereNotNull('telegram_chat_id')->get()
             ->each(fn (User $admin) => $this->telegram->send($text, $admin->telegram_chat_id, $this->token()));
-
-        return 'feature_requested';
     }
 
     private function handleCallback(array $callback): ?string
