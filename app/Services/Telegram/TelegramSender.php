@@ -120,6 +120,26 @@ class TelegramSender
         return is_array($result) ? ($result['message_id'] ?? null) : null;
     }
 
+    /**
+     * Повідомлення з кнопками-посиланнями (inline_keyboard: рядки з ['text' => ..., 'url' => ...]). true, якщо Telegram прийняв.
+     *
+     * @param  array<int, array<int, array{text: string, url: string}>>  $keyboard
+     */
+    public function sendWithKeyboard(string $html, string|int $chatId, array $keyboard, ?string $token = null): bool
+    {
+        if ($keyboard === []) {
+            return $this->send($html, $chatId, $token);
+        }
+
+        return $this->call('sendMessage', [
+            'chat_id' => $chatId,
+            'parse_mode' => 'HTML',
+            'text' => $this->sanitize($html),
+            'disable_web_page_preview' => true,
+            'reply_markup' => json_encode(['inline_keyboard' => $keyboard]),
+        ], $token) !== null;
+    }
+
     /** Лишає лише дозволені Telegram теги (як у сайті, LeadNotifier). */
     public function sanitize(string $html): string
     {

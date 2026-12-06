@@ -47,14 +47,15 @@ class ConversionReport
             ->orderByDesc('updated_at')
             ->get(['lead_id', 'kind', 'last_error']);
 
-        // Заявки, за якими конверсію НЕ відправлено, бо етап ще «Новий» (Lead::PRE_QUALIFIED_STAGES): за 7 днів.
+        // Заявки, за якими конверсію НЕ відправлено, бо етап ще «Новий» (Lead::PRE_QUALIFIED_STAGES): за N днів (ковзне вікно від «зараз»).
         // «Не прийняті» = без менеджера (як бейдж у старій CRM); «прийняті» = менеджер є, а статус не змінено.
+        $newDays = (int) config('conversions.report.new_days', 10);
         $hanging = Lead::query()
             ->where('status', 'open')
             ->whereIn('stage', Lead::PRE_QUALIFIED_STAGES)
-            ->where('created_at', '>=', now()->subDays(7));
+            ->where('created_at', '>=', now()->subDays($newDays));
         $unaccepted = (clone $hanging)->whereNull('manager_id')->orderBy('id')->pluck('id');
-        $acceptedNew = (clone $hanging)->whereNotNull('manager_id')->count();
+        $acceptedNew = (clone $hanging)->whereNotNull('manager_id')->orderBy('created_at')->get(['id', 'created_at']);
 
         $stuck = $live ? ConversionOutbox::query()
             ->where('status', ConversionOutbox::STATUS_SENT)
@@ -87,12 +88,15 @@ class ConversionReport
             ])->all(),
             'stuck' => $stuck,
             'unaccepted_ids' => $unaccepted->all(),
-            'accepted_new' => $acceptedNew,
+            'accepted_new' => $acceptedNew->count(),
+            'accepted_new_leads' => $acceptedNew->map(fn (Lead $l) => ['id' => $l->id, 'date' => $l->created_at?->format('d.m')])->all(),
+            'new_days' => $newDays,
         ];
     }
 
     /**
-     * Текст для Telegram (HTML: лише теги b, i, code).
+     * Текст для Telegram (HTML: лише теги b, i, code). Дві частини: техніка (відправка в Google) і менеджери
+     * (заявки, що висять у «Новий», тож конверсія не йде).
      *
      * @param  array<string, mixed>  $d
      */
@@ -112,16 +116,18 @@ class ConversionReport
         $lines = [];
         $lines[] = '📊 <b>Конверсії Google Ads — '.$d['date']->format('d.m.Y').'</b>'
             .(! empty($d['partial']) ? ' (проміжний, день ще триває)' : '');
-        $lines[] = $problems === [] ? '✅ Проблем немає' : '⚠️ <b>Потрібна увага:</b> '.implode('; ', $problems);
 
         if (! $live) {
             $lines[] = '<i>Режим «'.($d['mode'] === 'validate' ? 'перевірка' : 'вимкнено').'»: у Google нічого не йде, нижче лише перевірені.</i>';
         }
 
+        // 1. Техніка
         $lines[] = '';
+        $lines[] = '⚙️ <b>1. ТЕХНІКА (відправка в Google)</b>';
+        $lines[] = $problems === [] ? '✅ Технічних проблем немає' : '🛑 <b>Технічна проблема:</b> '.implode('; ', $problems);
 
         if ($d['total'] === 0) {
-            $lines[] = ($live ? 'Відправлено' : 'Перевірено').': 0. Цього дня конверсій не було.';
+            $lines[] = ($live ? 'Відправлено' : 'Перевірено').': <b>0</b>. Цього дня конверсій не було.';
         } else {
             $lines[] = ($live ? 'Відправлено' : 'Перевірено').": <b>{$d['total']}</b> (кваліфікація {$d['qualified']}, продаж {$d['sale']})";
             $lines[] = ($live ? 'Google прийняв' : 'Пройшли перевірку').": <b>{$d['accepted']}</b>"
@@ -129,25 +135,53 @@ class ConversionReport
                 .($d['resend'] > 0 ? ", чекає на повторну відправку (змінилась сума) {$d['resend']}" : '')
                 .($d['failed'] > 0 ? ", відхилив {$d['failed']}" : '');
             $pct = (int) round($d['with_gclid'] / $d['total'] * 100);
-            $lines[] = '';
             $lines[] = "З gclid: <b>{$d['with_gclid']}</b> ({$pct}%)".($d['gclid_found'] > 0 ? ", із них знайдено під час звірки {$d['gclid_found']}" : '');
             $lines[] = "Без gclid (лише телефон/email): <b>{$d['without_gclid']}</b>";
         }
 
-        $lines[] = '';
         $lines[] = "Скасовано до відправки (заявка стала нецільовою чи виправлена): {$d['cancelled']}";
         $lines[] = "У черзі на наступні вікна: {$d['pending']}".($d['waiting_gclid'] > 0 ? ", із них чекають на gclid {$d['waiting_gclid']}" : '');
-
-        $unaccepted = count($d['unaccepted_ids']);
-        $lines[] = '';
-        $lines[] = 'Заявки у статусі «Новий» (за 7 днів), конверсію ще не відправлено: <b>'.($unaccepted + $d['accepted_new']).'</b>';
-        $lines[] = "• не прийняті менеджером: <b>{$unaccepted}</b>".($unaccepted > 0 ? ' (#'.implode(', #', array_slice($d['unaccepted_ids'], 0, 8)).')' : '');
-        $lines[] = "• прийняті, але статус не змінено: <b>{$d['accepted_new']}</b>";
 
         foreach ($d['failed_examples'] as $ex) {
             $lines[] = '• заявка #'.$ex['lead_id'].': <code>'.e($ex['error']).'</code>';
         }
 
+        // 2. Менеджери
+        $unaccepted = count($d['unaccepted_ids']);
+        $hanging = $unaccepted + $d['accepted_new'];
+        $days = $d['new_days'] ?? 10;
+        $lines[] = '';
+        $lines[] = '👥 <b>2. МЕНЕДЖЕРИ (конверсії, які НЕ пішли в Google)</b>';
+
+        if ($hanging === 0) {
+            $lines[] = "✅ Усі заявки за {$days} днів оброблені, статус «Новий» не висить.";
+        } else {
+            $lines[] = "🚨 <b>{$hanging} заявок за {$days} днів досі в статусі «Новий»</b>";
+            $lines[] = 'Поки статус не змінено, Google не дізнається про цих клієнтів, і реклама навчається гірше.';
+            $lines[] = '';
+            $lines[] = "🔴 Не прийняті менеджером: <b>{$unaccepted}</b>".($unaccepted > 0 ? ' (#'.implode(', #', array_slice($d['unaccepted_ids'], 0, 10)).($unaccepted > 10 ? ' …' : '').')' : '');
+            $lines[] = "🟠 Прийняті, але статус не змінено: <b>{$d['accepted_new']}</b>".($d['accepted_new'] > 0 ? '. Відкрий кожну кнопкою нижче і зміни статус 👇' : '');
+        }
+
         return implode("\n", $lines);
+    }
+
+    /**
+     * Кнопки-посилання на заявки «прийняті, але статус не змінено» (дата · номер), по дві в рядку.
+     *
+     * @param  array<string, mixed>  $d
+     * @return array<int, array<int, array{text: string, url: string}>>
+     */
+    public function keyboard(array $d): array
+    {
+        $base = rtrim((string) config('conversions.report.erm_url'), '/');
+        $max = (int) config('conversions.report.max_buttons', 30);
+
+        $buttons = array_map(fn (array $l) => [
+            'text' => "{$l['date']} · #{$l['id']}",
+            'url' => $base.'/admin/leads/'.$l['id'].'/edit',
+        ], array_slice($d['accepted_new_leads'] ?? [], 0, $max));
+
+        return array_chunk($buttons, 2);
     }
 }

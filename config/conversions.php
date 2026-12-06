@@ -75,15 +75,20 @@ return [
     ],
 
     // Щоденний звіт у Telegram (conversions:report). Вмикається лише на хостингу: CONVERSIONS_REPORT_ENABLED=true
-    // в .env, щоб локальна копія не дублювала звіт. Час за Києвом: після закриття дня (останнє вікно відправки 23:45).
+    // в .env, щоб локальна копія не дублювала звіт. Час запуску в routes/console.php (21:05 і 09:00 за Осло).
     'report' => [
         'enabled' => (bool) env('CONVERSIONS_REPORT_ENABLED', false),
-        'time' => '00:10',
         // Звіт іде ОСОБИСТО власнику через бот Claude (@claude_notification_btv_bot, інструкція «Інструменти підключення»
         // → services/telegram-claude-bot.md), а НЕ ботом менеджерів. Токен і чат лише в .env (на хостингу вручну).
         // Без обох значень звіт не відправляється (у групу менеджерів не падає).
         'bot_token' => env('CONVERSIONS_REPORT_BOT_TOKEN'),
+        // Кілька отримувачів через кому (власник, помічник). Кожен спершу натискає Start у боті.
         'chat_id' => env('CONVERSIONS_REPORT_CHAT_ID'),
+        // За скільки днів рахувати заявки, що висять у «Новий» (конверсію не відправлено). Вікно ковзне: від «зараз» назад.
+        'new_days' => (int) env('CONVERSIONS_REPORT_NEW_DAYS', 10),
+        // Кнопки-посилання на заявки ведуть сюди (на хостингу, не на локальну копію).
+        'erm_url' => env('CONVERSIONS_REPORT_ERM_URL', 'https://erm.balkony-vikna.kyiv.ua'),
+        'max_buttons' => 30,
     ],
 
     'batch_size' => 200,

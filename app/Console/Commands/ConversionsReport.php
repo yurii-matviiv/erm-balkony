@@ -37,24 +37,36 @@ class ConversionsReport extends Command
         $data['partial'] = $day->isSameDay($now);
 
         $text = $report->message($data);
+        $keyboard = $report->keyboard($data);
 
         if ($this->option('dry')) {
             $this->line($text);
+            foreach ($keyboard as $row) {
+                $this->line(implode('   ', array_map(fn ($b) => "[{$b['text']}] {$b['url']}", $row)));
+            }
 
             return self::SUCCESS;
         }
 
         $token = config('conversions.report.bot_token');
-        $chat = config('conversions.report.chat_id');
+        // Кілька отримувачів через кому: власник, помічник.
+        $chats = array_filter(array_map('trim', explode(',', (string) config('conversions.report.chat_id'))));
 
-        if (blank($token) || blank($chat)) {
+        if (blank($token) || $chats === []) {
             $this->error('Не задано CONVERSIONS_REPORT_BOT_TOKEN і CONVERSIONS_REPORT_CHAT_ID (особистий бот власника). У групу менеджерів звіт не шлемо.');
 
             return self::FAILURE;
         }
 
-        if ($telegram->send($text, $chat, (string) $token)) {
-            $this->info('Звіт надіслано в Telegram.');
+        $failed = 0;
+        foreach ($chats as $chat) {
+            if (! $telegram->sendWithKeyboard($text, $chat, $keyboard, (string) $token)) {
+                $failed++;
+            }
+        }
+
+        if ($failed === 0) {
+            $this->info('Звіт надіслано в Telegram ('.count($chats).' отримув.).');
 
             return self::SUCCESS;
         }
