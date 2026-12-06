@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\AppSetting;
+use App\Models\TelegramReport;
 use App\Services\Binotel\MissedCallsService;
 use App\Services\Telegram\TelegramSender;
 use Carbon\CarbonImmutable;
@@ -27,6 +28,11 @@ class NotifyMissedCalls extends Command
 
         if (! $manual) {
             if (! config('missed_calls.enabled')) {
+                return self::SUCCESS;
+            }
+            // Увімкнено звіт «Пропущені дзвінки» в АІ-помічнику (сторінка «Звіти в Telegram») — у чат заявок більше не шлемо,
+            // щоб не дублювати (рішення власника 06.12.2026). Вимкнули його там — старе повідомлення повертається само.
+            if (TelegramReport::where('type', 'missed_calls')->where('enabled', true)->exists()) {
                 return self::SUCCESS;
             }
             if ($now->hour < config('missed_calls.hour_from') || $now->hour > config('missed_calls.hour_to')) {
