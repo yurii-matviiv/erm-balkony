@@ -20,7 +20,9 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\SelectColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\TextInputColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
@@ -101,9 +103,23 @@ class TelegramReportResource extends Resource
                             .($linked->isNotEmpty() ? ' ('.$linked->pluck('name')->map(fn ($n) => trim($n))->implode(', ').')' : '');
                     })
                     ->wrap(),
-                TextColumn::make('times')
-                    ->label('Коли')
-                    ->state(fn (TelegramReport $r) => implode(', ', (array) $r->times).' ('.($r->timezone === 'Europe/Oslo' ? 'Осло' : 'Київ').')'),
+                // Час відправки редагується прямо в таблиці: кілька через кому («09:00, 15:00»).
+                TextInputColumn::make('times')
+                    ->label('Коли (час через кому)')
+                    ->state(fn (TelegramReport $r) => implode(', ', (array) $r->times))
+                    ->rules(['required', 'regex:/^\s*([01]?\d|2[0-3]):[0-5]\d(\s*,\s*([01]?\d|2[0-3]):[0-5]\d)*\s*$/'])
+                    ->updateStateUsing(function (TelegramReport $record, ?string $state) {
+                        $times = collect(explode(',', (string) $state))->map(fn ($t) => trim($t))->filter()
+                            ->map(fn ($t) => str_pad($t, 5, '0', STR_PAD_LEFT))->unique()->sort()->values()->all();
+                        $record->update(['times' => $times]);
+
+                        return implode(', ', $times);
+                    })
+                    ->width('11rem'),
+                SelectColumn::make('timezone')
+                    ->label('Часовий пояс')
+                    ->options(['Europe/Kyiv' => 'Київ', 'Europe/Oslo' => 'Осло'])
+                    ->selectablePlaceholder(false),
                 ToggleColumn::make('enabled')->label('Увімкнено'),
                 TextColumn::make('last_send')
                     ->label('Остання відправка')

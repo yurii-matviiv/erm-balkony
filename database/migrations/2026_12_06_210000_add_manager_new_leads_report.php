@@ -15,7 +15,7 @@ return new class extends Migration
             'name' => 'Менеджеру: заявки в статусі «Новий»',
             'type' => 'manager_new_leads',
             'enabled' => false,
-            'times' => json_encode(['09:00']),
+            'times' => json_encode(['09:00', '15:00']),
             'timezone' => 'Europe/Kyiv',
             'options' => json_encode(['days' => 10]),
             'created_at' => now(),
