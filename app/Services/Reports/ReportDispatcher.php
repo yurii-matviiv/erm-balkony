@@ -66,7 +66,7 @@ class ReportDispatcher
      *
      * @param  Collection<int, User>|null  $only
      */
-    public function send(TelegramReport $report, CarbonImmutable $now, string $kind, ?CarbonImmutable $slot = null, ?Collection $only = null): int
+    public function send(TelegramReport $report, CarbonImmutable $now, string $kind, ?CarbonImmutable $slot = null, ?Collection $only = null, ?User $deliverTo = null): int
     {
         $log = fn (?User $user, string $status, ?string $error = null) => TelegramReportSend::create([
             'telegram_report_id' => $report->id, 'user_id' => $user?->id, 'slot_at' => $slot,
@@ -91,7 +91,9 @@ class ReportDispatcher
 
         $delivered = 0;
         foreach ($recipients as $user) {
-            if (blank($user->telegram_chat_id)) {
+            // $deliverTo: звіт будується для $user, а надсилається іншому (перевірка «очима» працівника).
+            $target = $deliverTo ?? $user;
+            if (blank($target->telegram_chat_id)) {
                 $log($user, 'skipped', 'Не підключив бот «АІ-помічник БТВ»');
 
                 continue;
@@ -107,10 +109,10 @@ class ReportDispatcher
             // Тип може повернути одне повідомлення або кілька (messages), наприклад «твої» і «спільні» дзвінки.
             $ok = true;
             foreach ($payload['messages'] ?? [$payload] as $message) {
-                $message = $this->activity->track($message, $user, $report->type);
-                $sent = $this->telegram->sendWithKeyboard($message['text'], $user->telegram_chat_id, $message['keyboard'], (string) $token);
+                $message = $this->activity->track($message, $target, $report->type);
+                $sent = $this->telegram->sendWithKeyboard($message['text'], $target->telegram_chat_id, $message['keyboard'], (string) $token);
                 if ($sent) {
-                    $this->activity->message($user, $report->type);
+                    $this->activity->message($target, $report->type);
                 }
                 $ok = $sent && $ok;
             }

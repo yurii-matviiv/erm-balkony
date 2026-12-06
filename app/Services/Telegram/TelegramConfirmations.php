@@ -4,6 +4,7 @@ namespace App\Services\Telegram;
 
 use App\Models\TelegramConfirmation;
 use App\Models\User;
+use App\Services\Reports\WelcomeMessage;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -157,6 +158,9 @@ class TelegramConfirmations
             $chatId,
             $this->token()
         );
+
+        // Одразу після вітання: що він отримуватиме і перші звіти. Після відповіді Telegram (Binotel може думати кілька секунд).
+        dispatch(fn () => app(WelcomeMessage::class)->send($user->fresh()))->afterResponse();
 
         return 'linked';
     }
