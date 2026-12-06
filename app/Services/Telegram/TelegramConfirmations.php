@@ -23,6 +23,9 @@ class TelegramConfirmations
 
     private const BOT_KEY = 'telegram.tasks.bot_username';
 
+    /** Після кнопки «Надіслати питання»: наступне повідомлення з цього чату = питання власнику. */
+    private const QUESTION_KEY = 'telegram.tasks.awaiting_question.';
+
     public function __construct(private TelegramSender $telegram) {}
 
     /** Токен бота «Помічник БТВ» (окремий від бота заявок). */
@@ -234,8 +237,10 @@ class TelegramConfirmations
     }
 
     /**
-     * Працівник написав боту сам (не /start): пересилаємо власнику мовчки, зберігаємо повністю в telegram_bot_messages
-     * (для майбутнього ШІ) і раз на добу коротко відповідаємо, що бот поки не спілкується (рішення власника 06.12.2026). Рахується як активність. Невідомий чат (не підключений) — без відповіді, як раніше.
+     * Працівник написав боту сам (не /start). Логіка власника (06.12.2026):
+     * - звичайне повідомлення: стандартна відповідь «поки не налаштований…» з кнопкою «Надіслати питання» (щоразу), власнику НЕ пересилаємо;
+     * - після кнопки бот просить написати питання, і НАСТУПНЕ повідомлення пересилається власнику (бот Claude + АІ-помічник), працівнику «передав».
+     * Усі повідомлення зберігаються повністю в telegram_bot_messages (для майбутнього ШІ) і рахуються як активність. Непідключений чат — без відповіді.
      */
     private function forwardToOwner(array $message, string $chatId): ?string
     {
@@ -247,35 +252,61 @@ class TelegramConfirmations
         $kinds = ['photo' => '📷 фото', 'voice' => '🎤 голосове', 'video' => '🎬 відео', 'video_note' => '🎬 відеоповідомлення',
             'document' => '📎 файл', 'sticker' => 'стікер', 'audio' => '🎵 аудіо', 'location' => '📍 геолокація', 'contact' => '👤 контакт'];
         $body = trim((string) ($message['text'] ?? $message['caption'] ?? ''));
-        $kind = collect($kinds)->first(fn ($label, $key) => isset($message[$key]));
+        $kindKey = collect(array_keys($kinds))->first(fn ($k) => isset($message[$k]));
+        $kind = $kindKey ? $kinds[$kindKey] : null;
+        $isQuestion = Cache::pull(self::QUESTION_KEY.$chatId) !== null;
 
-        app(BotActivity::class)->click($user, 'text', mb_substr($body !== '' ? $body : (string) $kind, 0, 250));
-
-        $this->notifyOwner("💬 <b>Повідомлення в АІ-помічник</b>\n\n"
-            .'<b>'.e(trim($user->name.' '.$user->last_name)).'</b>'
-            .(($role = $user->roles->pluck('name')->intersect(self::ROLES)->first() ?? $user->roles->first()?->name) ? ' ('.e($role).')' : '')
-            .' о '.now('Europe/Kyiv')->format('d.m H:i').":\n\n"
-            .($kind ? '['.$kind.'] ' : '')
-            .($body !== '' ? '«'.e(mb_substr($body, 0, 3000)).'»' : ''));
+        app(BotActivity::class)->click($user, $isQuestion ? 'question' : 'text', mb_substr($body !== '' ? $body : (string) $kind, 0, 250));
 
         TelegramBotMessage::create([
             'user_id' => $user->id, 'chat_id' => $chatId, 'direction' => 'in',
-            'kind' => collect(array_keys($kinds))->first(fn ($k) => isset($message[$k])) ?? 'text',
+            'kind' => $isQuestion ? 'question' : ($kindKey ?? 'text'),
             'text' => $body !== '' ? $body : null,
             'telegram_message_id' => $message['message_id'] ?? null,
             'payload' => $message,
         ]);
 
-        // Людині не кажемо, що переслано (рішення власника 06.12.2026). Коротка відповідь, щоб не було тиші, не частіше разу на добу.
-        $replied = TelegramBotMessage::where('chat_id', $chatId)->where('direction', 'out')
-            ->where('created_at', '>=', now()->subDay())->exists();
-        if (! $replied) {
-            $reply = 'Я поки що не налаштований на спілкування. Якщо у тебе є питання, можеш писати сюди, але я не гарантую, що ти отримаєш відповідь 🙂';
-            $this->telegram->send($reply, $chatId, $this->token());
-            TelegramBotMessage::create(['user_id' => $user->id, 'chat_id' => $chatId, 'direction' => 'out', 'kind' => 'text', 'text' => $reply]);
+        if ($isQuestion) {
+            $this->notifyOwner("❓ <b>Питання в АІ-помічник</b>\n\n"
+                .'<b>'.e(trim($user->name.' '.$user->last_name)).'</b>'
+                .(($role = $user->roles->pluck('name')->intersect(self::ROLES)->first() ?? $user->roles->first()?->name) ? ' ('.e($role).')' : '')
+                .' о '.now('Europe/Kyiv')->format('d.m H:i').":\n\n"
+                .($kind ? '['.$kind.'] ' : '')
+                .($body !== '' ? '«'.e(mb_substr($body, 0, 3000)).'»' : ''));
+            $this->reply($user, $chatId, 'Окей, я передав твоє питання 👍');
+
+            return 'question';
         }
 
-        return 'forwarded';
+        $this->reply($user, $chatId, 'Я поки що не налаштований на спілкування. Якщо у тебе є питання, натисни кнопку нижче, і я його передам. Але я не гарантую, що ти отримаєш відповідь 🙂', [[['text' => '❓ Надіслати питання', 'callback_data' => 'ask']]]);
+
+        return 'standard_reply';
+    }
+
+    /** Кнопка «Надіслати питання»: чекаємо наступне повідомлення як питання (30 хв). */
+    private function handleAsk(array $callback): ?string
+    {
+        $chatId = (string) ($callback['from']['id'] ?? '');
+        $user = User::where('telegram_chat_id', $chatId)->first();
+        $this->telegram->call('answerCallbackQuery', ['callback_query_id' => $callback['id']], $this->token());
+        if (! $user) {
+            return null;
+        }
+
+        Cache::put(self::QUESTION_KEY.$chatId, 1, now()->addMinutes(30));
+        app(BotActivity::class)->click($user, 'question', 'ask');
+        $this->reply($user, $chatId, 'Напиши своє питання одним повідомленням ✍️');
+
+        return 'ask';
+    }
+
+    /** Відповідь бота працівнику, теж зберігається (direction out). */
+    private function reply(User $user, string $chatId, string $text, ?array $keyboard = null): void
+    {
+        $keyboard
+            ? $this->telegram->sendWithKeyboard($text, $chatId, $keyboard, $this->token())
+            : $this->telegram->send($text, $chatId, $this->token());
+        TelegramBotMessage::create(['user_id' => $user->id, 'chat_id' => $chatId, 'direction' => 'out', 'kind' => 'text', 'text' => $text]);
     }
 
     /** Повідомити власника двома шляхами, щоб не пропустив: бот Claude і АІ-помічник усім super_admin з підключеним ботом. */
@@ -294,6 +325,9 @@ class TelegramConfirmations
     private function handleCallback(array $callback): ?string
     {
         $data = (string) ($callback['data'] ?? '');
+        if ($data === 'ask') {
+            return $this->handleAsk($callback);
+        }
         if (preg_match('/^want:([a-z_]+)$/', $data, $w)) {
             return $this->handleFeatureRequest($callback, $w[1]);
         }
