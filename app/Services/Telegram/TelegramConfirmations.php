@@ -2,6 +2,7 @@
 
 namespace App\Services\Telegram;
 
+use App\Models\TelegramBotMessage;
 use App\Models\TelegramConfirmation;
 use App\Models\User;
 use App\Services\Reports\WelcomeMessage;
@@ -233,8 +234,8 @@ class TelegramConfirmations
     }
 
     /**
-     * Працівник написав боту сам (не /start): пересилаємо власнику, щоб бачив, що відбувається, і дякуємо працівнику
-     * (рішення власника 06.12.2026). Рахується як активність. Невідомий чат (не підключений) — без відповіді, як раніше.
+     * Працівник написав боту сам (не /start): пересилаємо власнику мовчки, зберігаємо повністю в telegram_bot_messages
+     * (для майбутнього ШІ) і раз на добу коротко відповідаємо, що бот поки не спілкується (рішення власника 06.12.2026). Рахується як активність. Невідомий чат (не підключений) — без відповіді, як раніше.
      */
     private function forwardToOwner(array $message, string $chatId): ?string
     {
@@ -257,7 +258,22 @@ class TelegramConfirmations
             .($kind ? '['.$kind.'] ' : '')
             .($body !== '' ? '«'.e(mb_substr($body, 0, 3000)).'»' : ''));
 
-        $this->telegram->send('Дякую, передав ваше повідомлення керівнику 👍', $chatId, $this->token());
+        TelegramBotMessage::create([
+            'user_id' => $user->id, 'chat_id' => $chatId, 'direction' => 'in',
+            'kind' => collect(array_keys($kinds))->first(fn ($k) => isset($message[$k])) ?? 'text',
+            'text' => $body !== '' ? $body : null,
+            'telegram_message_id' => $message['message_id'] ?? null,
+            'payload' => $message,
+        ]);
+
+        // Людині не кажемо, що переслано (рішення власника 06.12.2026). Коротка відповідь, щоб не було тиші, не частіше разу на добу.
+        $replied = TelegramBotMessage::where('chat_id', $chatId)->where('direction', 'out')
+            ->where('created_at', '>=', now()->subDay())->exists();
+        if (! $replied) {
+            $reply = 'Я поки що не налаштований на спілкування. Якщо у тебе є питання, можеш писати сюди, але я не гарантую, що ти отримаєш відповідь 🙂';
+            $this->telegram->send($reply, $chatId, $this->token());
+            TelegramBotMessage::create(['user_id' => $user->id, 'chat_id' => $chatId, 'direction' => 'out', 'kind' => 'text', 'text' => $reply]);
+        }
 
         return 'forwarded';
     }
