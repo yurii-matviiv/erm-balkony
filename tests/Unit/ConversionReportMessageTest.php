@@ -4,7 +4,7 @@ namespace Tests\Unit;
 
 use App\Services\Conversions\ConversionReport;
 use Illuminate\Support\Carbon;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class ConversionReportMessageTest extends TestCase
 {
@@ -14,7 +14,8 @@ class ConversionReportMessageTest extends TestCase
             'date' => Carbon::parse('2026-12-05', 'Europe/Kyiv'), 'mode' => 'live',
             'total' => 12, 'qualified' => 10, 'sale' => 2, 'accepted' => 12, 'in_progress' => 0, 'resend' => 0, 'failed' => 0,
             'with_gclid' => 9, 'without_gclid' => 3, 'gclid_found' => 2, 'cancelled' => 1, 'pending' => 4,
-            'waiting_gclid' => 1, 'failed_open' => 0, 'failed_examples' => [], 'stuck' => 0, 'unaccepted_ids' => [17336, 17337], 'accepted_new' => 10,
+            'waiting_gclid' => 1, 'failed_open' => 0, 'failed_examples' => [], 'stuck' => 0, 'unaccepted_ids' => [17336, 17337], 'accepted_new' => 10, 'new_days' => 10,
+            'accepted_new_leads' => [['id' => 17223, 'date' => '30.11'], ['id' => 17226, 'date' => '01.12'], ['id' => 17250, 'date' => '01.12']],
         ];
     }
 
@@ -22,11 +23,12 @@ class ConversionReportMessageTest extends TestCase
     {
         $text = (new ConversionReport)->message($this->data());
 
-        $this->assertStringContainsString('✅ Проблем немає', $text);
+        $this->assertStringContainsString('✅ Технічних проблем немає', $text);
+        $this->assertStringContainsString('12 заявок за 10 днів досі в статусі «Новий»', $text);
         $this->assertStringContainsString('Відправлено: <b>12</b> (кваліфікація 10, продаж 2)', $text);
         $this->assertStringContainsString('З gclid: <b>9</b> (75%)', $text);
-        $this->assertStringContainsString('не прийняті менеджером: <b>2</b> (#17336, #17337)', $text);
-        $this->assertStringContainsString('прийняті, але статус не змінено: <b>10</b>', $text);
+        $this->assertStringContainsString('Не прийняті менеджером: <b>2</b> (#17336, #17337)', $text);
+        $this->assertStringContainsString('Прийняті, але статус не змінено: <b>10</b>', $text);
     }
 
     public function test_problem_report(): void
@@ -36,9 +38,18 @@ class ConversionReportMessageTest extends TestCase
             'failed_examples' => [['lead_id' => 7, 'kind' => 'sale', 'error' => 'bad <gclid>']],
         ]));
 
-        $this->assertStringContainsString('⚠️', $text);
+        $this->assertStringContainsString('🛑 <b>Технічна проблема:</b>', $text);
         $this->assertStringContainsString('заявка #7', $text);
         $this->assertStringNotContainsString('<gclid>', $text);
+    }
+
+    public function test_keyboard_links_to_leads(): void
+    {
+        $rows = (new ConversionReport)->keyboard($this->data());
+
+        $this->assertCount(2, $rows);
+        $this->assertSame('30.11 · #17223', $rows[0][0]['text']);
+        $this->assertStringEndsWith('/admin/leads/17223/edit', $rows[0][0]['url']);
     }
 
     public function test_empty_day(): void
