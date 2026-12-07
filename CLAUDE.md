@@ -69,7 +69,7 @@ php artisan schedule:work                           # ⚠️ локально Н
 |---|---|
 | [modules/leads.md](docs/modules/leads.md) | Заявки (Lead), картка ліда, клієнт vs лід, `auto_address` |
 | [modules/orders.md](docs/modules/orders.md) | Замовлення (Order) |
-| [modules/finance.md](docs/modules/finance.md) | Платежі, взаєморозрахунки, аналітика рахунків, З/П (див. також [INVOICE-ANALYTICS.md](docs/INVOICE-ANALYTICS.md)) |
+| [modules/finance.md](docs/modules/finance.md) | Платежі, взаєморозрахунки, аналітика рахунків, аналітика замовлень, З/П (див. також [INVOICE-ANALYTICS.md](docs/INVOICE-ANALYTICS.md)) |
 | [modules/integrations.md](docs/modules/integrations.md) | Мобільні оператори, Binotel, офлайн-конверсії Google Ads |
 | [modules/telegram.md](docs/modules/telegram.md) | Telegram-бот ERM: `TelegramSender`, налаштування, сайт/стара CRM, що далі |
 | [modules/recruitment.md](docs/modules/recruitment.md) | Форма набору персоналу, кандидати, аналітика форми |
@@ -82,4 +82,4 @@ php artisan schedule:work                           # ⚠️ локально Н
 
 
 ### Покажчик: де тепер розділи, на які посилаються коментарі в коді
-«Платежі — принципи», «Модуль Взаєморозрахунки», «Аналітика рахунків», «Модуль З/П» → `docs/modules/finance.md` · «Замовлення (Order)» → `docs/modules/orders.md` · «Заявки», «Клієнт vs. Лід», «Список лідів» → `docs/modules/leads.md` · «Форма набору персоналу» → `docs/modules/recruitment.md` · «Binotel», «Мобільні оператори», «Офлайн-конверсії» → `docs/modules/integrations.md` · «Ролі та права», «Бокова панель ↔ права», «Дві панелі» → `docs/arch/access-roles-panels.md` · «Архітектура синхронізації», «Тимчасовий міст» → `docs/arch/sync-legacy.md` · «Стандартний фільтр дат» → `docs/ui/date-filter.md`.
+«Платежі — принципи», «Модуль Взаєморозрахунки», «Аналітика рахунків», «Модуль З/П», «Аналітика замовлень» → `docs/modules/finance.md` · «Замовлення (Order)» → `docs/modules/orders.md` · «Заявки», «Клієнт vs. Лід», «Список лідів» → `docs/modules/leads.md` · «Форма набору персоналу» → `docs/modules/recruitment.md` · «Binotel», «Мобільні оператори», «Офлайн-конверсії» → `docs/modules/integrations.md` · «Ролі та права», «Бокова панель ↔ права», «Дві панелі» → `docs/arch/access-roles-panels.md` · «Архітектура синхронізації», «Тимчасовий міст» → `docs/arch/sync-legacy.md` · «Стандартний фільтр дат» → `docs/ui/date-filter.md`.

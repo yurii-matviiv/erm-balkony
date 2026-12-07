@@ -9,7 +9,13 @@
 1. `git status --short`: у коміті лише потрібне. Чужі незакомічені файли (наприклад `CLAUDE.md` з правками іншої сесії) не чіпай без дозволу: `git add -A . ':(exclude)шлях'`.
 2. Перевірка до пушу: синтаксис змінених `.php` (`php -l`) і `composer test`. Claude без PHP у своєму середовищі робить це через `local-runner` → `tinker` (`shell_exec(PHP_BINARY.' -l …')`, `artisan test`).
 3. Ресурси фронтенду змінено (CSS/JS)? Спершу `npm run build` локально й закоміть `public/build`: на хостингу немає node.
-4. Коміт і `git push hosting main`: виконує користувач у своєму терміналі (у Claude немає доступу до GitHub). Claude дає готовий блок команд, коміт-повідомлення з рядками співавтора.
+4. Коміт і `git push hosting main`: виконує користувач у своєму терміналі (у Claude немає доступу до GitHub). Claude дає готовий блок команд — одразу, без пошуків по документації. Коміт-повідомлення БЕЗ рядків співавтора (`Co-Authored-By`, `Claude-Session`): користувач їх не хоче. Шаблон:
+
+   ```
+   git add -A . ':(exclude)<чужий файл, якщо є>'
+   git commit -m "<що зроблено, українською>"
+   git push hosting main
+   ```
 5. Нові ключі `.env`: на хостингу `.env` правиться ЛИШЕ вручну (WebSSH, папка `~/balkony-vikna.kyiv.ua/erm`, PHP `/usr/local/php84/bin/php`), далі `php artisan config:clear`. Одразу назви користувачу точні ключі й де взяти значення; не виводь секрети в чат.
 6. Захист «локально нічого в Google/стару CRM»: працює лише при `APP_ENV=production`. Перевірка на хостингу: `grep '^APP_ENV' .env`.
 7. Після пушу: вкладка Actions зелена, `/admin` відкривається, для конверсій `php artisan conversions:status`.
