@@ -12,6 +12,11 @@
 @endphp
 <x-filament-panels::page>
 
+    {{-- Рядок без виплат постачальнику: легкий червоний фон (дані, імовірно, неповні). --}}
+    <style>
+        .fi-ta-table tr.oa-row-no-supplier > td { background-color: color-mix(in srgb, var(--danger-500) 10%, transparent); }
+    </style>
+
     {{-- 1. Період (стандартний бар дат) --}}
     @include('filament.components.date-bar')
 
@@ -43,11 +48,11 @@
     <div style="{{ $grid }}">
         @foreach ([
             ['label' => 'Замовлень', 'value' => number_format($total['orders'], 0, ',', ' '), 'sub' => 'із сумою більше 0', 'hero' => false],
-            ['label' => 'Сума замовлень', 'value' => $money($total['total']), 'sub' => 'оборот', 'hero' => true],
+            ['label' => 'Сума замовлень', 'value' => $money($total['total']), 'sub' => 'середній чек: ' . ($total['avg_check'] ? $money($total['avg_check']) : '—'), 'hero' => true],
             ['label' => 'Постачальники', 'value' => $money($total['supplier']), 'sub' => $share($total['supplier']), 'hero' => false],
             ['label' => 'ЗП менеджерів', 'value' => $money($total['manager']), 'sub' => $share($total['manager']), 'hero' => false],
             ['label' => 'ЗП монтажників', 'value' => $money($total['installer']), 'sub' => $share($total['installer']), 'hero' => false],
-            ['label' => 'Прибуток', 'value' => $money($total['profit']), 'sub' => $pct($total['profit_pct']) . ' від суми', 'hero' => true],
+            ['label' => 'Прибуток', 'value' => $money($total['profit']), 'sub' => $pct($total['profit_pct']) . ' від суми' . ($total['no_supplier'] ? ' · без даних постачальника: ' . $total['no_supplier'] : ''), 'hero' => true],
         ] as $k)
             <div class="bg-white dark:bg-gray-900" style="border:1px solid rgba(128,128,128,.22);border-radius:6px;padding:1rem 1.15rem;{{ $k['hero'] ? 'border-left:4px solid var(--primary-500);' : '' }}">
                 <span style="{{ $label }}" class="text-gray-950 dark:text-white">{{ $k['label'] }}</span>

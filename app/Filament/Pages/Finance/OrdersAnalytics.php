@@ -162,7 +162,9 @@ class OrdersAnalytics extends Page implements HasTable
         $mgr = sprintf('%.4F', ManagerStatsService::MANAGER_SALARY);
         $supplier = self::SQL_SUPPLIER;
         $installer = self::SQL_INSTALLER;
-        $profit = "(orders.total_price - {$supplier} - ROUND(orders.total_price * {$mgr}) - {$installer})";
+        $profitFormula = "(orders.total_price - {$supplier} - ROUND(orders.total_price * {$mgr}) - {$installer})";
+        // Без виплат постачальнику даних недостатньо: прибуток і % не рахуємо (NULL), рядок підсвічується.
+        $profit = "(CASE WHEN {$supplier} > 0 THEN {$profitFormula} END)";
 
         $query = Order::query()
             ->select('orders.*')
@@ -197,20 +199,26 @@ class OrdersAnalytics extends Page implements HasTable
         $row = DB::query()
             ->fromSub($this->ordersQuery()->toBase(), 'o')
             ->selectRaw('COUNT(*) AS orders, COALESCE(SUM(total_price), 0) AS total, COALESCE(SUM(supplier_cost), 0) AS supplier,
-                COALESCE(SUM(manager_salary), 0) AS manager, COALESCE(SUM(installer_salary), 0) AS installer, COALESCE(SUM(profit), 0) AS profit')
+                COALESCE(SUM(manager_salary), 0) AS manager, COALESCE(SUM(installer_salary), 0) AS installer, COALESCE(SUM(profit), 0) AS profit,
+                COALESCE(SUM(CASE WHEN profit IS NOT NULL THEN total_price END), 0) AS total_with_profit,
+                SUM(profit IS NULL) AS no_supplier')
             ->first();
 
         $total = (float) $row->total;
+        $totalWithProfit = (float) $row->total_with_profit;
 
         return [
             'total' => [
                 'orders' => (int) $row->orders,
+                'avg_check' => $row->orders > 0 ? $total / (int) $row->orders : null,
+                'no_supplier' => (int) $row->no_supplier,
                 'total' => $total,
                 'supplier' => (float) $row->supplier,
                 'manager' => (float) $row->manager,
                 'installer' => (float) $row->installer,
                 'profit' => (float) $row->profit,
-                'profit_pct' => $total > 0 ? (float) $row->profit / $total * 100 : null,
+                // % — лише від замовлень, де є дані постачальника (інакше прибуток завищений).
+                'profit_pct' => $totalWithProfit > 0 ? (float) $row->profit / $totalWithProfit * 100 : null,
             ],
             'managers' => $this->managerOptions(),
         ];
@@ -222,6 +230,8 @@ class OrdersAnalytics extends Page implements HasTable
 
         return $table
             ->query(fn (): Builder => $this->ordersQuery()->with(['manager']))
+            // Немає виплат постачальнику — найімовірніше, дані неповні: рядок злегка червоний (стиль у blade).
+            ->recordClasses(fn (Order $record): ?string => (float) $record->supplier_cost <= 0 ? 'oa-row-no-supplier' : null)
             ->defaultSort('created_at', 'desc')
             ->persistSortInSession()
             ->deferLoading()
@@ -306,13 +316,15 @@ class OrdersAnalytics extends Page implements HasTable
                     ->money('UAH', locale: 'uk')
                     ->alignRight()
                     ->weight('medium')
+                    ->placeholder('—')
                     ->color(fn ($state): string => (float) $state < 0 ? 'danger' : 'success')
                     ->sortable(query: $sortBy('profit'))
                     ->summarize(Sum::make()->label('Разом')->money('UAH', locale: 'uk')),
 
                 TextColumn::make('profit_pct')
                     ->label('Прибуток %')
-                    ->formatStateUsing(fn ($state): string => number_format((float) $state, 1, ',', ' ') . '%')
+                    ->formatStateUsing(fn ($state): ?string => $state === null ? null : number_format((float) $state, 1, ',', ' ') . '%')
+                    ->placeholder('—')
                     ->alignRight()
                     ->sortable(query: $sortBy('profit_pct')),
             ])
