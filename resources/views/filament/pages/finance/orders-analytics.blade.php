@@ -7,7 +7,6 @@
     // Інлайн-стилі навмисно (як на «Оборот постачальників»): Tailwind-збірка не містить довільних утиліт.
     $label = 'font-size:.7rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.6;';
     // Поля — пласкі, як у барі дат (docs/ui/date-filter.md).
-    $dbStyle = 'border:1px solid #cfd8de;border-radius:3px;box-shadow:none;height:2.5rem;';
 @endphp
 <x-filament-panels::page>
 
@@ -16,31 +15,29 @@
         .fi-ta-table tr.oa-row-no-supplier > td { background-color: color-mix(in srgb, var(--danger-500) 10%, transparent); }
     </style>
 
-    {{-- 1. Період (стандартний бар дат) --}}
-    @include('filament.components.date-bar')
+    {{-- 1. Період (стандартний бар дат) і фільтри-списки з чекбоксами — в одному рядку --}}
+    <div class="flex flex-wrap items-end gap-4">
+        @include('filament.components.date-bar')
 
-    {{-- 2. Менеджери: усі активні, за замовчуванням усі відмічені --}}
-    <div>
-        <div class="flex flex-wrap items-end gap-4">
-            <div class="flex flex-col gap-1">
-                <label class="text-xs font-medium text-gray-500 dark:text-gray-400">Менеджери</label>
-                <div class="flex flex-wrap items-center gap-2 bg-white dark:bg-gray-800" style="{{ $dbStyle }}padding:0 .75rem;">
-                    @foreach ($managers as $id => $name)
-                        <label class="flex items-center gap-2 text-sm text-gray-950 dark:text-gray-200" style="cursor:pointer;margin-right:.75rem;" wire:key="mgr-{{ $id }}">
-                            <input type="checkbox" wire:model.live="selectedManagers" value="{{ $id }}" style="border-radius:3px;">
-                            {{ \App\Filament\Pages\Finance\OrdersAnalytics::surname($name) }}
-                        </label>
-                    @endforeach
-                    @if ($managers->isEmpty())
-                        <span class="text-sm text-gray-500 dark:text-gray-400">Активних менеджерів немає</span>
-                    @endif
-                </div>
-            </div>
-            <div class="flex items-center gap-3" style="height:2.5rem;">
-                <x-filament::link tag="button" wire:click="selectAllManagers" size="sm">Усі</x-filament::link>
-                <x-filament::link tag="button" wire:click="clearManagers" size="sm" color="gray">Зняти всіх</x-filament::link>
-            </div>
-        </div>
+        {{-- Менеджери: «Усі» відмічає/знімає всіх; знято будь-кого — «Усі» знімається сам (components/checkbox-dropdown) --}}
+        @include('filament.components.checkbox-dropdown', [
+            'label' => 'Менеджери',
+            'model' => 'selectedManagers',
+            'options' => $managerOptions,
+            'selected' => $selectedManagers,
+            'toggle' => 'toggleAllManagers',
+            'empty' => 'Немає менеджерів',
+        ])
+
+        {{-- Є відновлення: усі / лише по програмі / без програми — та сама логіка --}}
+        @include('filament.components.checkbox-dropdown', [
+            'label' => 'Є відновлення',
+            'model' => 'selectedRestoration',
+            'options' => \App\Filament\Pages\Finance\OrdersAnalytics::RESTORATION_OPTIONS,
+            'selected' => $selectedRestoration,
+            'counts' => $restorationCounts,
+            'toggle' => 'toggleAllRestoration',
+        ])
     </div>
 
     {{-- 3. Підсумки за вибраним відбором: рядок 1 — результат, рядок 2 — витрати (колонки однакової ширини) --}}
@@ -50,7 +47,7 @@
                 ['label' => 'Замовлень', 'value' => number_format($total['orders'], 0, ',', ' '), 'sub' => 'із сумою більше 0', 'hero' => false],
                 ['label' => 'Сума замовлень', 'value' => $money($total['total']), 'sub' => 'оборот', 'hero' => true],
                 ['label' => 'Середній чек', 'value' => $total['avg_check'] ? $money($total['avg_check']) : '—', 'sub' => 'сума ÷ кількість замовлень', 'hero' => false],
-                ['label' => 'Прибуток', 'value' => $money($total['profit']), 'sub' => $pct($total['profit_pct']) . ' від суми' . ($total['no_supplier'] ? ' · без даних постачальника: ' . $total['no_supplier'] : ''), 'hero' => true],
+                ['label' => 'Прибуток', 'value' => $money($total['profit']), 'sub' => $pct($total['profit_pct']) . ' від суми', 'hero' => true],
             ],
             [
                 ['label' => 'Постачальники', 'value' => $money($total['supplier']), 'sub' => $share($total['supplier']), 'hero' => false],

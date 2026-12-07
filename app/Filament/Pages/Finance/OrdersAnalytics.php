@@ -83,8 +83,14 @@ class OrdersAnalytics extends Page implements HasTable
         return $word !== '' ? $word : '—';
     }
 
+    /** Варіанти фільтра «Є відновлення». «Без» = лід без програми, з «ні» або «не вказано», а також замовлення без ліда. */
+    public const RESTORATION_OPTIONS = ['yes' => 'Є відновлення', 'no' => 'Без відновлення'];
+
     /** Id відмічених менеджерів (рядки з чекбоксів). */
     public array $selectedManagers = [];
+
+    /** Відмічені варіанти фільтра «Є відновлення»: 'yes' — по програмі «Відновлення», 'no' — без неї (або не вказано). */
+    public array $selectedRestoration = ['yes', 'no'];
 
     protected function defaultDatePreset(): string
     {
@@ -94,13 +100,15 @@ class OrdersAnalytics extends Page implements HasTable
     /** @return array<string, list<scalar>|null> */
     protected function persistedState(): array
     {
-        return ['selectedManagers' => null];
+        return ['selectedManagers' => null, 'selectedRestoration' => null];
     }
 
     public function mount(): void
     {
         $this->selectedManagers = $this->managerOptions()->keys()->all();
         $this->restorePageState();
+
+        $this->selectedRestoration = array_values(array_intersect((array) $this->selectedRestoration, array_keys(self::RESTORATION_OPTIONS)));
 
         // Забутих у сесії (вже неактивних) менеджерів прибираємо.
         $this->selectedManagers = array_values(array_intersect(
@@ -139,15 +147,30 @@ class OrdersAnalytics extends Page implements HasTable
             ->pluck('name', 'id');
     }
 
-    public function selectAllManagers(): void
+    /**
+     * Чекбокс «Усі» у списку менеджерів: не всі відмічені → відмічає всіх; відмічені всі → знімає всіх.
+     * Якщо знято хоч одного менеджера, «Усі» знімається сам (стан береться з selectedManagers, див. blade).
+     */
+    public function toggleAllManagers(): void
     {
-        $this->selectedManagers = $this->managerOptions()->keys()->all();
+        $all = $this->managerOptions()->keys()->all();
+        $selected = array_map('intval', $this->selectedManagers);
+
+        $this->selectedManagers = array_diff($all, $selected) === [] ? [] : $all;
         $this->resetPage();
     }
 
-    public function clearManagers(): void
+    /** «Усі» у фільтрі «Є відновлення»: той самий принцип, що й у менеджерів. */
+    public function toggleAllRestoration(): void
     {
-        $this->selectedManagers = [];
+        $all = array_keys(self::RESTORATION_OPTIONS);
+
+        $this->selectedRestoration = array_diff($all, (array) $this->selectedRestoration) === [] ? [] : $all;
+        $this->resetPage();
+    }
+
+    public function updatedSelectedRestoration(): void
+    {
         $this->resetPage();
     }
 
@@ -157,7 +180,7 @@ class OrdersAnalytics extends Page implements HasTable
     }
 
     /** Замовлення із сумою > 0 за період і вибраних менеджерів + розраховані колонки. */
-    protected function ordersQuery(): Builder
+    protected function ordersQuery(bool $withRestorationFilter = true): Builder
     {
         $mgr = sprintf('%.4F', ManagerStatsService::MANAGER_SALARY);
         $supplier = self::SQL_SUPPLIER;
@@ -186,7 +209,42 @@ class OrdersAnalytics extends Page implements HasTable
             $query->whereIn('orders.manager_id', $ids);
         }
 
+        // «Є відновлення»: програма записана в заявці замовлення (leads.is_restoration_program = 1).
+        if ($withRestorationFilter) {
+            $restoration = array_values(array_intersect((array) $this->selectedRestoration, array_keys(self::RESTORATION_OPTIONS)));
+
+            if ($restoration === []) {
+                $query->whereRaw('1 = 0');
+            } elseif ($restoration === ['yes']) {
+                $query->whereExists($this->hasRestorationProgram());
+            } elseif ($restoration === ['no']) {
+                $query->whereNotExists($this->hasRestorationProgram());
+            }
+        }
+
         return $query;
+    }
+
+    /** Підзапит «у заявки замовлення є програма Відновлення». */
+    private function hasRestorationProgram(): \Closure
+    {
+        return fn ($q) => $q->selectRaw('1')->from('leads')
+            ->whereColumn('leads.id', 'orders.lead_id')
+            ->where('leads.is_restoration_program', 1);
+    }
+
+    /**
+     * «Розумні» лічильники фільтра «Є відновлення»: скільки замовлень у кожному варіанті
+     * ПРИ ПОТОЧНИХ періоді й менеджерах (сам фільтр відновлення в підрахунок не входить).
+     *
+     * @return array{yes: int, no: int}
+     */
+    protected function restorationCounts(): array
+    {
+        $yes = $this->ordersQuery(false)->whereExists($this->hasRestorationProgram())->toBase()->count();
+        $no = $this->ordersQuery(false)->whereNotExists($this->hasRestorationProgram())->toBase()->count();
+
+        return ['yes' => $yes, 'no' => $no];
     }
 
     /**
@@ -220,7 +278,10 @@ class OrdersAnalytics extends Page implements HasTable
                 // % — лише від замовлень, де є дані постачальника (інакше прибуток завищений).
                 'profit_pct' => $totalWithProfit > 0 ? (float) $row->profit / $totalWithProfit * 100 : null,
             ],
-            'managers' => $this->managerOptions(),
+            'restorationCounts' => $this->restorationCounts(),
+            'managerOptions' => $this->managerOptions()
+                ->map(fn ($name) => self::surname($name))
+                ->all(),
         ];
     }
 
