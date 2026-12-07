@@ -16,6 +16,7 @@
    git commit -m "<що зроблено, українською>"
    git push hosting main
    ```
+   **У повідомленні коміту лише опис змін українською.** Жодних рядків `Co-Authored-By`, `Claude-Session`, «Generated with Claude» чи підписів про Claude/Sonnet/Opus (рішення власника 07.12.2026). Це стосується і блоку команд для користувача, і комітів, які робить сам Claude.
 5. Нові ключі `.env`: на хостингу `.env` правиться ЛИШЕ вручну (WebSSH, папка `~/balkony-vikna.kyiv.ua/erm`, PHP `/usr/local/php84/bin/php`), далі `php artisan config:clear`. Одразу назви користувачу точні ключі й де взяти значення; не виводь секрети в чат.
 6. Захист «локально нічого в Google/стару CRM»: працює лише при `APP_ENV=production`. Перевірка на хостингу: `grep '^APP_ENV' .env`.
 7. Після пушу: вкладка Actions зелена, `/admin` відкривається, для конверсій `php artisan conversions:status`.

@@ -87,9 +87,4 @@ class User extends Authenticatable implements FilamentUser
     {
         return $this->hasMany(TelegramBotEvent::class);
     }
-
-    public function telegramConfirmations(): \Illuminate\Database\Eloquent\Relations\HasMany
-    {
-        return $this->hasMany(TelegramConfirmation::class);
-    }
 }

@@ -56,7 +56,9 @@ class ConversionReport
             ->whereIn('stage', Lead::PRE_QUALIFIED_STAGES)
             ->where('created_at', '>=', now()->subDays($newDays));
         $unaccepted = (clone $hanging)->whereNull('manager_id')->orderBy('id')->pluck('id');
-        $acceptedNew = (clone $hanging)->whereNotNull('manager_id')->orderBy('created_at')->get(['id', 'legacy_id', 'created_at']);
+        $acceptedNew = (clone $hanging)->whereNotNull('manager_id')->orderBy('created_at')->with('manager:id,name,last_name')->get(['id', 'legacy_id', 'created_at', 'manager_id']);
+        // «Прийняті, але статус не змінено» по менеджерах: прізвище => кількість (більше зверху).
+        $acceptedByManager = $acceptedNew->groupBy(fn (Lead $l) => $this->surname($l->manager))->map->count()->sortDesc()->all();
 
         $stuck = $live ? ConversionOutbox::query()
             ->where('status', ConversionOutbox::STATUS_SENT)
@@ -90,6 +92,7 @@ class ConversionReport
             'stuck' => $stuck,
             'unaccepted_ids' => $unaccepted->all(),
             'accepted_new' => $acceptedNew->count(),
+            'accepted_by_manager' => $acceptedByManager,
             'accepted_new_leads' => $acceptedNew->map(fn (Lead $l) => ['id' => $l->id, 'legacy_id' => $l->legacy_id ?? $l->id, 'date' => $l->created_at?->format('d.m')])->all(),
             'new_days' => $newDays,
         ];
@@ -122,9 +125,45 @@ class ConversionReport
             $lines[] = '<i>Режим «'.($d['mode'] === 'validate' ? 'перевірка' : 'вимкнено').'»: у Google нічого не йде, нижче лише перевірені.</i>';
         }
 
-        // 1. Техніка
+        // Спершу необроблені заявки («Новий»): для власника це найважливіше, тому вище за техніку.
+        $unaccepted = count($d['unaccepted_ids']);
+        $hanging = $unaccepted + $d['accepted_new'];
+        $days = $d['new_days'] ?? 10;
         $lines[] = '';
-        $lines[] = '⚙️ <b>1. ТЕХНІКА (відправка в Google)</b>';
+
+        if ($hanging === 0) {
+            $lines[] = "✅ Усі заявки за {$days} днів оброблені, статус «Новий» не висить.";
+        } else {
+            $lines[] = "🚨 <b>Увага! {$hanging} ".$this->notProcessed($hanging).'</b>';
+            $lines[] = '<b>Через це не відправлено в Google!</b>';
+            $lines[] = '';
+            $lines[] = 'Поки статус «Новий», Google не знає про цих клієнтів, а реклама навчається гірше. Це не збій системи, а необроблені заявки.';
+            $lines[] = '';
+            $lines[] = "<b>Заявки в статусі «Новий», {$hanging} шт.:</b>";
+            $lines[] = '';
+            $lines[] = "🔴 Ніхто не взяв у роботу: <b>{$unaccepted}</b>";
+            if ($unaccepted > 0) {
+                $lines[] = '#'.implode(', #', array_slice($d['unaccepted_ids'], 0, 10)).($unaccepted > 10 ? ' …' : '');
+            }
+            $lines[] = '';
+
+            $byManager = [];
+            foreach (($d['accepted_by_manager'] ?? []) as $name => $count) {
+                $byManager[] = e((string) $name).' '.$count;
+            }
+            $lines[] = "🟠 Взяті, але статус не змінений: <b>{$d['accepted_new']}</b>";
+            if ($byManager !== []) {
+                $lines[] = implode(', ', $byManager);
+            }
+            $lines[] = '';
+            $lines[] = 'Менеджери повинні змінити статуси в кожній заявці.';
+            if ($d['accepted_new'] > 0) {
+                $lines[] = 'Кнопки нижче відкривають заявку в ERM 👇';
+            }
+        }
+
+        $lines[] = '';
+        $lines[] = '⚙️ <b>Відправка в Google</b>';
         $lines[] = $problems === [] ? '✅ Технічних проблем немає' : '🛑 <b>Технічна проблема:</b> '.implode('; ', $problems);
 
         if ($d['total'] === 0) {
@@ -147,24 +186,34 @@ class ConversionReport
             $lines[] = '• заявка #'.$ex['lead_id'].': <code>'.e($ex['error']).'</code>';
         }
 
-        // 2. Менеджери
-        $unaccepted = count($d['unaccepted_ids']);
-        $hanging = $unaccepted + $d['accepted_new'];
-        $days = $d['new_days'] ?? 10;
-        $lines[] = '';
-        $lines[] = '👥 <b>2. МЕНЕДЖЕРИ (конверсії, які НЕ пішли в Google)</b>';
+        return implode("\n", $lines);
+    }
 
-        if ($hanging === 0) {
-            $lines[] = "✅ Усі заявки за {$days} днів оброблені, статус «Новий» не висить.";
-        } else {
-            $lines[] = "🚨 <b>{$hanging} заявок за {$days} днів досі в статусі «Новий»</b>";
-            $lines[] = 'Поки менеджер не змінить статус, Google не дізнається про цих клієнтів, і реклама навчається гірше. Треба з’ясувати з менеджерами.';
-            $lines[] = '';
-            $lines[] = "🔴 Не прийняті менеджером: <b>{$unaccepted}</b>".($unaccepted > 0 ? ' (#'.implode(', #', array_slice($d['unaccepted_ids'], 0, 10)).($unaccepted > 10 ? ' …' : '').')' : '');
-            $lines[] = "🟠 Прийняті, але статус не змінено: <b>{$d['accepted_new']}</b>".($d['accepted_new'] > 0 ? '. Уточни в менеджерів по кожній, кнопка відкриває заявку в ERM 👇' : '');
+    /** «заявка не оброблена» / «заявки не оброблено» / «заявок не оброблено» за числом. */
+    private function notProcessed(int $n): string
+    {
+        $last = $n % 10;
+        $tail = $n % 100;
+        if ($last === 1 && $tail !== 11) {
+            return 'заявка не оброблена';
         }
 
-        return implode("\n", $lines);
+        return ($last >= 2 && $last <= 4 && ($tail < 12 || $tail > 14)) ? 'заявки не оброблено' : 'заявок не оброблено';
+    }
+
+    /** Прізвище менеджера для повідомлення (в БД прізвище або окремо, або першим словом у name). */
+    private function surname(?\App\Models\User $user): string
+    {
+        if (! $user) {
+            return 'без менеджера';
+        }
+        $last = trim((string) $user->last_name);
+        if ($last !== '') {
+            return $last;
+        }
+        $first = preg_split('/\s+/u', trim((string) $user->name), -1, PREG_SPLIT_NO_EMPTY)[0] ?? '';
+
+        return $first !== '' ? $first : 'без імені';
     }
 
     /**

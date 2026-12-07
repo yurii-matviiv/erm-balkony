@@ -3,7 +3,6 @@
 namespace App\Services\Telegram;
 
 use App\Models\TelegramBotMessage;
-use App\Models\TelegramConfirmation;
 use App\Models\User;
 use App\Services\Reports\WelcomeMessage;
 use Illuminate\Support\Facades\Cache;
@@ -60,30 +59,24 @@ class TelegramConfirmations
         return $bot ? 'https://t.me/'.$bot.'?start='.$this->linkCode($user) : null;
     }
 
-    /** Надіслати користувачу повідомлення з кнопкою «підтвердити» і записати його в журнал. */
-    public function sendConfirmation(User $user, string $text, string $buttonText = 'Передзвонив', string $kind = 'test'): ?TelegramConfirmation
+    /**
+     * Надіслати користувачу повідомлення з кнопкою «підтвердити». Окремої таблиці підтверджень нема (прибрано 07.12.2026):
+     * натискання кнопки і саме повідомлення рахуються в активності (telegram_bot_events, source `confirmation`).
+     */
+    public function sendConfirmation(User $user, string $text, string $buttonText = 'Передзвонив', string $kind = 'test'): bool
     {
         if (blank($user->telegram_chat_id)) {
-            return null;
+            return false;
         }
 
-        $row = TelegramConfirmation::create([
-            'user_id' => $user->id,
-            'kind' => $kind,
-            'text' => $text,
-        ]);
-
-        $messageId = $this->telegram->sendWithButton($text, $user->telegram_chat_id, $buttonText, 'confirm:'.$row->id, $this->token());
+        $messageId = $this->telegram->sendWithButton($text, $user->telegram_chat_id, $buttonText, 'confirm:'.$user->id, $this->token());
         if ($messageId === null) {
-            $row->delete();
-
-            return null;
+            return false;
         }
 
-        $row->update(['telegram_message_id' => $messageId, 'sent_at' => now()]);
         app(BotActivity::class)->message($user, 'confirmation');
 
-        return $row;
+        return true;
     }
 
     /**
@@ -335,28 +328,27 @@ class TelegramConfirmations
             return null;
         }
 
-        $row = TelegramConfirmation::with('user')->find((int) $m[1]);
+        $user = User::find((int) $m[1]);
         $fromId = (string) ($callback['from']['id'] ?? '');
 
         // Підтверджувати може лише той, кому надіслано.
-        if (! $row || (string) $row->user?->telegram_chat_id !== $fromId) {
+        if (! $user || blank($user->telegram_chat_id) || (string) $user->telegram_chat_id !== $fromId) {
             $this->telegram->call('answerCallbackQuery', ['callback_query_id' => $callback['id'], 'text' => 'Це повідомлення не для вас'], $this->token());
 
             return null;
         }
 
-        if (! $row->confirmed_at) {
-            $row->update(['confirmed_at' => now()]);
-        }
-        app(BotActivity::class)->click($row->user, 'confirmation', 'confirm:'.$row->id);
+        app(BotActivity::class)->click($user, 'confirmation', 'confirm:'.$user->id);
 
         $this->telegram->call('answerCallbackQuery', ['callback_query_id' => $callback['id'], 'text' => 'Прийнято ✅'], $this->token());
-        $this->telegram->call('editMessageText', [
-            'chat_id' => $fromId,
-            'message_id' => $row->telegram_message_id,
-            'parse_mode' => 'HTML',
-            'text' => $this->telegram->sanitize($row->text)."\n\n✅ <b>Підтверджено</b> ".now('Europe/Kyiv')->format('H:i'),
-        ], $this->token());
+        // Кнопку прибираємо, щоб не натискали вдруге.
+        if (! empty($callback['message']['message_id'])) {
+            $this->telegram->call('editMessageReplyMarkup', [
+                'chat_id' => $fromId,
+                'message_id' => $callback['message']['message_id'],
+                'reply_markup' => json_encode(['inline_keyboard' => []]),
+            ], $this->token());
+        }
 
         return 'confirmed';
     }

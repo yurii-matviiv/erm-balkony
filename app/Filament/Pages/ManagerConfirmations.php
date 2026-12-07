@@ -2,7 +2,6 @@
 
 namespace App\Filament\Pages;
 
-use App\Models\TelegramConfirmation;
 use App\Models\User;
 use App\Services\Telegram\TelegramConfirmations;
 use BackedEnum;
@@ -81,10 +80,10 @@ class ManagerConfirmations extends Page implements HasTable
             ->query(fn (): Builder => $this->listQuery()
                 ->with('roles')
                 ->withCount([
-                    'telegramConfirmations as sent_count' => fn (Builder $q) => $q->whereNotNull('sent_at'),
-                    'telegramConfirmations as confirmed_count' => fn (Builder $q) => $q->whereNotNull('confirmed_at'),
                     // Активність з ботом за 10 днів (усі повідомлення й натискання разом, telegram_bot_events).
                     'telegramBotEvents as messages_10d' => fn (Builder $q) => $q->where('kind', 'message')->where('created_at', '>=', now()->subDays(10)),
+                    // Усього натискань за весь час (число в колонці «Активність»).
+                    'telegramBotEvents as clicks_total' => fn (Builder $q) => $q->where('kind', 'click'),
                     'telegramBotEvents as clicks_10d' => fn (Builder $q) => $q->where('kind', 'click')->where('created_at', '>=', now()->subDays(10)),
                 ])
                 ->withMax(['telegramBotEvents as last_click_at' => fn (Builder $q) => $q->where('kind', 'click')], 'created_at'))
@@ -118,17 +117,16 @@ class ManagerConfirmations extends Page implements HasTable
                     ->formatStateUsing(fn ($state): string => $state->timezone('Europe/Kyiv')->format('d.m.Y H:i'))
                     ->placeholder('—'),
 
-                // Активність з ботом коротко; подробиці по днях — у профілі (клік по рядку).
-                TextColumn::make('last_click_at')
+                // Активність: усього натискань у боті за весь час (кнопки в повідомленнях); подробиці по днях — у профілі (клік по рядку).
+                TextColumn::make('clicks_total')
                     ->label('Активність')
-                    ->formatStateUsing(fn ($state): string => Carbon::parse($state)->timezone('Europe/Kyiv')->format('d.m H:i'))
-                    ->placeholder('—')
+                    ->numeric()
                     ->badge()
                     ->color(fn (User $record): string => ($record->messages_10d ?? 0) > 0 && ($record->clicks_10d ?? 0) === 0 ? 'danger' : 'gray')
-                    ->tooltip(fn (User $record): string => 'Останнє натискання. За 10 днів: повідомлень '.($record->messages_10d ?? 0).', натискань '.($record->clicks_10d ?? 0)),
+                    ->tooltip(fn (User $record): string => 'Усього натискань: '.($record->clicks_total ?? 0)
+                        .($record->last_click_at ? '. Останнє: '.Carbon::parse($record->last_click_at)->timezone('Europe/Kyiv')->format('d.m H:i') : '')
+                        .'. За 10 днів: повідомлень '.($record->messages_10d ?? 0).', натискань '.($record->clicks_10d ?? 0)),
 
-                TextColumn::make('sent_count')->label('Надіслано'),
-                TextColumn::make('confirmed_count')->label('Підтверджено'),
             ])
             ->recordActions([
                 // Тест: повідомлення з кнопкою «ОК» саме цьому користувачу. Неактивна, поки людина не підключила Telegram.
@@ -180,18 +178,10 @@ class ManagerConfirmations extends Page implements HasTable
             ]);
     }
 
-    /** Чи треба питати Telegram про нові відповіді: хтось зі списку ще не підключений, або є тест із кнопкою, що чекає натискання (до 30 хв). */
+    /** Чи треба питати Telegram про нові відповіді: хтось зі списку ще не підключений (чекаємо Start). */
     public function needsPolling(): bool
     {
-        if ($this->listQuery()->whereNull('telegram_chat_id')->exists()) {
-            return true;
-        }
-
-        return TelegramConfirmation::query()
-            ->whereNotNull('sent_at')
-            ->whereNull('confirmed_at')
-            ->where('sent_at', '>', now()->subMinutes(30))
-            ->exists();
+        return $this->listQuery()->whereNull('telegram_chat_id')->exists();
     }
 
     /** Перевірка при відкритті сторінки і далі кожні кілька секунд, але лише поки є що чекати (Start або натискання кнопки). */
