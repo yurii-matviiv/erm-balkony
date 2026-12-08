@@ -4,6 +4,7 @@ namespace App\Services\Telegram;
 
 use App\Models\TelegramBotMessage;
 use App\Models\User;
+use App\Services\Reports\OnDemandReports;
 use App\Services\Reports\WelcomeMessage;
 use Illuminate\Support\Facades\Cache;
 
@@ -133,9 +134,22 @@ class TelegramConfirmations
         // Будь-який /start без правильного посилання: підказуємо, що робити (щоб менеджер бачив відповідь, а не тишу).
         if (! preg_match('/^\/start link_(\d+)_([a-f0-9]{12})$/', $text, $m)) {
             if (str_starts_with($text, '/start')) {
+                if ($asker = User::where('telegram_chat_id', $chatId)->first()) {
+                    app(OnDemandReports::class)->sendMenu($asker, $chatId);
+
+                    return null;
+                }
                 $this->telegram->send('Привіт! Щоб підключити мене, відкрийте CRM і натисніть кнопку «Підключитись».', $chatId, $this->token());
 
                 return null;
+            }
+
+            // Звіти за запитом (/menu, /missed, /new): від підключеного працівника, раніше за «питання власнику».
+            $reports = app(OnDemandReports::class);
+            if (($command = $reports->parse($text)) && ($asker = User::where('telegram_chat_id', $chatId)->first())) {
+                $reports->handleCommand($asker, $chatId, $command);
+
+                return 'report';
             }
 
             return $this->forwardToOwner($message, $chatId);
@@ -159,7 +173,10 @@ class TelegramConfirmations
         );
 
         // Одразу після вітання: що він отримуватиме і перші звіти. Після відповіді Telegram (Binotel може думати кілька секунд).
-        dispatch(fn () => app(WelcomeMessage::class)->send($user->fresh()))->afterResponse();
+        dispatch(function () use ($user) {
+            app(WelcomeMessage::class)->send($user->fresh());
+            app(OnDemandReports::class)->sendMenu($user->fresh(), (string) $user->fresh()->telegram_chat_id);
+        })->afterResponse();
 
         return 'linked';
     }

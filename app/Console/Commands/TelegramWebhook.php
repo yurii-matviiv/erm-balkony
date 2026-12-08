@@ -11,6 +11,8 @@ use Illuminate\Console\Command;
  *   php artisan telegram:webhook set      підключити вебхук (потрібні TELEGRAM_TASKS_WEBHOOK_SECRET і APP_URL з https)
  *   php artisan telegram:webhook info     показати стан (адреса, помилки, скільки подій чекає)
  *   php artisan telegram:webhook delete   вимкнути вебхук і повернутись до опитування
+ *   php artisan telegram:webhook commands записати меню команд бота (/menu)
+ *   php artisan telegram:webhook menu     надіслати всім підключеним постійні кнопки звітів
  */
 class TelegramWebhook extends Command
 {
@@ -50,6 +52,26 @@ class TelegramWebhook extends Command
                 $this->line($ok ? "Вебхук підключено: {$url}" : 'Не вдалося підключити (дивись storage/logs/laravel.log)');
 
                 return $ok ? self::SUCCESS : self::FAILURE;
+
+            case 'commands':
+                $ok = $telegram->call('setMyCommands', ['commands' => json_encode([
+                    ['command' => 'menu', 'description' => 'Звіти за запитом (кнопки)'],
+                ], JSON_UNESCAPED_UNICODE)], $token);
+                $this->line($ok ? 'Меню команд записано.' : 'Не вдалося записати меню (дивись storage/logs/laravel.log)');
+
+                return $ok ? self::SUCCESS : self::FAILURE;
+
+            case 'menu':
+                $n = 0;
+                foreach (\App\Models\User::whereNotNull('telegram_chat_id')->get() as $u) {
+                    if (app(\App\Services\Reports\OnDemandReports::class)->availableTypes($u) !== []) {
+                        app(\App\Services\Reports\OnDemandReports::class)->sendMenu($u, (string) $u->telegram_chat_id, 'Тепер звіти можна отримати будь-коли: кнопки внизу під полем вводу 👇');
+                        $n++;
+                    }
+                }
+                $this->line("Кнопки надіслано: {$n}");
+
+                return self::SUCCESS;
 
             case 'delete':
                 $ok = $telegram->call('deleteWebhook', ['drop_pending_updates' => 'false'], $token);
