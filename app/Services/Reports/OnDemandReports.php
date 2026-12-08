@@ -74,12 +74,20 @@ class OnDemandReports
         $available = [];
 
         foreach (self::COMMANDS as $meta) {
-            if ($isAdmin ? ReportRegistry::make($meta['type']) !== null : in_array($meta['type'], $mine, true)) {
+            // Керівники бачать пропущені й нові заявки всіх менеджерів без призначення; «Конверсії» — лише власник або призначені.
+            $open = $this->isSupervisor($user) && in_array($meta['type'], ['missed_calls', 'manager_new_leads'], true);
+            if ($isAdmin ? ReportRegistry::make($meta['type']) !== null : ($open || in_array($meta['type'], $mine, true))) {
                 $available[$meta['type']] = $meta['button'];
             }
         }
 
         return $available;
+    }
+
+    /** Керівник: бачить звіти по всіх менеджерах, а не особисті. */
+    public function isSupervisor(User $user): bool
+    {
+        return $user->hasAnyRole(['super_admin', 'Керівник компанії', 'Керівник відділу продажу']);
     }
 
     /** Меню звітів: повідомлення з кнопками (по дві в ряд) після /menu, натискання йде як callback `report:{тип}`. */
@@ -147,7 +155,8 @@ class OnDemandReports
         $this->say($user, $chatId, '⏳ Збираю звіт…');
 
         // Запит вручну: «лише в робочі дні» не діє (людина просить саме зараз).
-        $report->options = array_merge((array) $report->options, ['workdays_only' => false]);
+        // Керівник (власник, керівник компанії, керівник продажу) отримує звіт по всіх менеджерах, менеджер — свій.
+        $report->options = array_merge((array) $report->options, ['workdays_only' => false], $this->isSupervisor($user) ? ['scope' => 'all'] : []);
 
         $delivered = $this->dispatcher->send($report, CarbonImmutable::now(), 'manual', null, collect([$user]));
 

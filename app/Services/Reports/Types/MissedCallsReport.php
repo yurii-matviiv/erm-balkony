@@ -50,6 +50,11 @@ class MissedCallsReport implements ReportType
             }
         }
 
+        // Керівник просить звіт з бота: бачить пропущені всіх менеджерів, згруповані по менеджеру, і спільні окремо.
+        if ($report->option('scope') === 'all') {
+            return $this->buildForAll($kyiv);
+        }
+
         $mine = array_values(array_filter($this->items, fn ($i) => $this->service->managerOf($i)?->id === $user->id));
         $shared = array_values(array_filter($this->items, fn ($i) => $this->service->managerOf($i) === null));
 
@@ -61,6 +66,28 @@ class MissedCallsReport implements ReportType
         ] as [$items, $title, $intro]) {
             foreach (array_chunk($items, 8) as $n => $chunk) {
                 $messages[] = ['text' => $this->service->message($chunk, $kyiv, $title.($n > 0 ? ' (продовження)' : ''), $n === 0 ? $intro : null, 'legacy'), 'keyboard' => []];
+            }
+        }
+
+        return $messages ? ['messages' => $messages] : null;
+    }
+    /** Усі незакриті пропущені: по кожному менеджеру окремо («Пижанова»), далі спільні (без менеджера). */
+    private function buildForAll(CarbonImmutable $kyiv): ?array
+    {
+        $groups = [];
+        foreach ($this->items as $item) {
+            $manager = $this->service->managerOf($item);
+            $key = $manager?->id ?? 0;
+            $groups[$key] ??= ['title' => $manager ? 'Пропущені: '.(preg_split('/\s+/', trim((string) $manager->name))[0] ?? $manager->name) : 'Спільні пропущені (без менеджера)', 'items' => []];
+            $groups[$key]['items'][] = $item;
+        }
+        // Спільні (ключ 0) — наприкінці.
+        uksort($groups, fn ($a, $b) => ($a === 0) <=> ($b === 0));
+
+        $messages = [];
+        foreach ($groups as $group) {
+            foreach (array_chunk($group['items'], 8) as $n => $chunk) {
+                $messages[] = ['text' => $this->service->message($chunk, $kyiv, $group['title'].($n > 0 ? ' (продовження)' : ''), null, 'legacy'), 'keyboard' => []];
             }
         }
 
