@@ -134,11 +134,6 @@ class TelegramConfirmations
         // Будь-який /start без правильного посилання: підказуємо, що робити (щоб менеджер бачив відповідь, а не тишу).
         if (! preg_match('/^\/start link_(\d+)_([a-f0-9]{12})$/', $text, $m)) {
             if (str_starts_with($text, '/start')) {
-                if ($asker = User::where('telegram_chat_id', $chatId)->first()) {
-                    app(OnDemandReports::class)->sendMenu($asker, $chatId);
-
-                    return null;
-                }
                 $this->telegram->send('Привіт! Щоб підключити мене, відкрийте CRM і натисніть кнопку «Підключитись».', $chatId, $this->token());
 
                 return null;
@@ -147,7 +142,7 @@ class TelegramConfirmations
             // Звіти за запитом (/menu, /missed, /new): від підключеного працівника, раніше за «питання власнику».
             $reports = app(OnDemandReports::class);
             if (($command = $reports->parse($text)) && ($asker = User::where('telegram_chat_id', $chatId)->first())) {
-                $reports->handleCommand($asker, $chatId, $command);
+                $reports->handleCommand($asker, $chatId, $command, ! str_starts_with($text, '/'));
 
                 return 'report';
             }
@@ -173,10 +168,7 @@ class TelegramConfirmations
         );
 
         // Одразу після вітання: що він отримуватиме і перші звіти. Після відповіді Telegram (Binotel може думати кілька секунд).
-        dispatch(function () use ($user) {
-            app(WelcomeMessage::class)->send($user->fresh());
-            app(OnDemandReports::class)->sendMenu($user->fresh(), (string) $user->fresh()->telegram_chat_id);
-        })->afterResponse();
+        dispatch(fn () => app(WelcomeMessage::class)->send($user->fresh()))->afterResponse();
 
         return 'linked';
     }
@@ -337,6 +329,17 @@ class TelegramConfirmations
         $data = (string) ($callback['data'] ?? '');
         if ($data === 'ask') {
             return $this->handleAsk($callback);
+        }
+        if (preg_match('/^report:([a-z_]+)$/', $data, $r)) {
+            $fromId = (string) ($callback['from']['id'] ?? '');
+            $this->telegram->call('answerCallbackQuery', ['callback_query_id' => $callback['id']], $this->token());
+            if ($asker = User::where('telegram_chat_id', $fromId)->first()) {
+                app(OnDemandReports::class)->handleType($asker, $fromId, $r[1]);
+
+                return 'report';
+            }
+
+            return null;
         }
         if (preg_match('/^want:([a-z_]+)$/', $data, $w)) {
             return $this->handleFeatureRequest($callback, $w[1]);

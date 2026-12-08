@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
  *   php artisan telegram:webhook info     показати стан (адреса, помилки, скільки подій чекає)
  *   php artisan telegram:webhook delete   вимкнути вебхук і повернутись до опитування
  *   php artisan telegram:webhook commands записати меню команд бота (/menu)
- *   php artisan telegram:webhook menu     надіслати всім підключеним постійні кнопки звітів
+ *   php artisan telegram:webhook clear    одноразово прибрати постійні кнопки під полем вводу (були надіслані 08.12.2026)
  */
 class TelegramWebhook extends Command
 {
@@ -61,15 +61,15 @@ class TelegramWebhook extends Command
 
                 return $ok ? self::SUCCESS : self::FAILURE;
 
-            case 'menu':
+            case 'clear':
                 $n = 0;
                 foreach (\App\Models\User::whereNotNull('telegram_chat_id')->get() as $u) {
                     if (app(\App\Services\Reports\OnDemandReports::class)->availableTypes($u) !== []) {
-                        app(\App\Services\Reports\OnDemandReports::class)->sendMenu($u, (string) $u->telegram_chat_id, 'Тепер звіти можна отримати будь-коли: кнопки внизу під полем вводу 👇');
+                        app(\App\Services\Reports\OnDemandReports::class)->clearOldKeyboard($u, (string) $u->telegram_chat_id, 'Звіти за запитом тепер у меню: натисніть «Menu» → «Звіти за запитом».');
                         $n++;
                     }
                 }
-                $this->line("Кнопки надіслано: {$n}");
+                $this->line("Кнопки прибрано в чатах: {$n}");
 
                 return self::SUCCESS;
 

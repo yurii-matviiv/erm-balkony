@@ -11,7 +11,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Звіти за запитом з бота «Помічник БТВ»: працівник пише кнопку під полем вводу (або команду /missed, /new, /menu) і одразу
+ * Звіти за запитом з бота «Помічник БТВ»: працівник пише кнопку в меню (/menu; команди /missed, /new, /conversions теж працюють) і одразу
  * отримує той самий звіт, що й за розкладом (рішення 08.12.2026). Звіт будується тими самими класами (ReportType),
  * дозвіл — за тим, чи є працівник серед одержувачів увімкненого звіту цього типу; super_admin може будь-який.
  */
@@ -48,15 +48,17 @@ class OnDemandReports
     }
 
     /** Обробити команду від підключеного працівника. */
-    public function handleCommand(User $user, string $chatId, string $command): void
+    public function handleCommand(User $user, string $chatId, string $command, bool $fromOldKeyboard = false): void
     {
         app(BotActivity::class)->click($user, 'report_request', $command);
 
+        // Натиснули стару кнопку під полем вводу: прибираємо її і далі працюємо через меню.
+        if ($fromOldKeyboard) {
+            $this->clearOldKeyboard($user, $chatId, 'Кнопки звітів тепер у меню: натисніть «Menu» → «Звіти за запитом».');
+        }
+
         if ($command === '/menu') {
             $this->sendMenu($user, $chatId);
-            if ($this->availableTypes($user) === []) {
-                $this->say($user, $chatId, 'Звітів за запитом для вас поки немає.');
-            }
 
             return;
         }
@@ -80,23 +82,41 @@ class OnDemandReports
         return $available;
     }
 
-    /** Постійне меню: кнопки під полем вводу, які лишаються завжди (Telegram «reply keyboard»). */
-    public function sendMenu(User $user, string $chatId, string $text = 'Звіти за запитом: натисніть кнопку внизу 👇'): void
+    /** Меню звітів: повідомлення з кнопками (по дві в ряд) після /menu, натискання йде як callback `report:{тип}`. */
+    public function sendMenu(User $user, string $chatId): void
     {
         $available = $this->availableTypes($user);
 
         if ($available === []) {
+            $this->say($user, $chatId, 'Звітів за запитом для вас поки немає.');
+
             return;
         }
 
+        $buttons = [];
+        foreach ($available as $type => $label) {
+            $buttons[] = ['text' => $label, 'callback_data' => 'report:'.$type];
+        }
+
+        $text = 'Який звіт надіслати зараз? 👇';
+        $this->telegram->sendWithKeyboard($text, $chatId, array_chunk($buttons, 2), $this->token());
+        TelegramBotMessage::create(['user_id' => $user->id, 'chat_id' => $chatId, 'direction' => 'out', 'kind' => 'text', 'text' => $text]);
+    }
+
+    /** Натискання кнопки меню (callback_data = report:{тип}). */
+    public function handleType(User $user, string $chatId, string $type): void
+    {
+        app(BotActivity::class)->click($user, 'report_request', 'report:'.$type);
+        $this->run($user, $chatId, $type);
+    }
+
+    /** Одноразово: прибрати з чату постійні кнопки під полем вводу (їх було надіслано 08.12.2026 і більше не використовуємо). */
+    public function clearOldKeyboard(User $user, string $chatId, string $text): void
+    {
         $this->telegram->call('sendMessage', [
             'chat_id' => $chatId,
             'text' => $text,
-            'reply_markup' => json_encode([
-                'keyboard' => array_map(fn (string $button) => [['text' => $button]], array_values($available)),
-                'resize_keyboard' => true,
-                'is_persistent' => true,
-            ], JSON_UNESCAPED_UNICODE),
+            'reply_markup' => json_encode(['remove_keyboard' => true]),
         ], $this->token());
         TelegramBotMessage::create(['user_id' => $user->id, 'chat_id' => $chatId, 'direction' => 'out', 'kind' => 'text', 'text' => $text]);
     }
