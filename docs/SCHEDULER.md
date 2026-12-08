@@ -25,7 +25,7 @@ cron (раз на хвилину)  →  php artisan schedule:run  →  routes/co
 | Команда | Розклад | Примітка |
 |---|---|---|
 | `sync:legacy --scheduled` | кожні 5 хв | виходить одразу, якщо автосинк вимкнено тумблером; пише heartbeat `sync_scheduler_tick_at` (сторінка синхронізації червоніє, якщо його нема понад 15 хв). Локально його запускає завдання Windows, див. `docs/arch/sync-legacy.md` |
-| `reports:dispatch` | щохвилини | Звіти в Telegram за налаштуваннями сторінки «Звіти в Telegram» (кому й коли — у БД, [modules/telegram-reports.md](modules/telegram-reports.md)); лише хостинг. окремо від `conversions:report` (бот Claude, власнику, 21:05 і 09:00 Осло) |
+| `reports:dispatch` | щохвилини | Звіти в Telegram за налаштуваннями сторінки «Звіти в Telegram» (кому й коли — у БД, [modules/telegram-reports.md](modules/telegram-reports.md)); лише хостинг. `conversions:report` за розкладом прибрано 08.12.2026 (дублював), лишився для ручного запуску |
 | `telegram:poll` | щохвилини | Зчитує Start і натискання кнопок бота «Помічник БТВ» (підключення Telegram менеджерами). Виходить одразу, якщо `TELEGRAM_POLL_ALLOWED` не true (локально вимкнено), бот не налаштований або підключено вебхук (`TELEGRAM_TASKS_WEBHOOK_SECRET`, див. docs/modules/telegram.md) |
 | `conversions:run` | кожні 15 хв | виходить одразу, поки mode = off; перед відправкою звіряє gclid (Binotel/інші заявки клієнта), відправляє лише у вікнах відправки (19:00, 21:00, 23:45 Kyiv; налаштовується), кваліфіковані дзвінки без gclid чекають до останнього вікна |
 | `audience:run` | щодня 03:22 | Customer Match |

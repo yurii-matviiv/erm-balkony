@@ -63,26 +63,13 @@ Schedule::command('conversions:run')
     ->runInBackground();
 
 /*
- * Звіт про конверсії в Telegram двічі на день, час власника (Осло, на годину менше від Києва):
- * 21:05 — проміжний за сьогодні (після вікна відправки 21:00 за Києвом = 20:00 Осло; вікно 23:45 ще в черзі),
- * 09:00 — підсумковий за вчорашній закритий день (--previous).
- * Команда сама виходить, поки CONVERSIONS_REPORT_ENABLED не true (лише хостинг) або mode = off.
+ * Звіт про конверсії в Telegram за розкладом більше НЕ шле бот Claude (рішення власника 08.12.2026): власник, як і всі,
+ * отримує його від бота «Помічник БТВ» через «Звіти в Telegram». Команда conversions:report лишається для ручного запуску
+ * (--force, --dry); бот Claude (CONVERSIONS_REPORT_BOT_TOKEN/CHAT_ID) лишається для особистих повідомлень власнику.
  */
-Schedule::command('conversions:report')
-    ->dailyAt('21:05')
-    ->timezone('Europe/Oslo')
-    ->withoutOverlapping()
-    ->runInBackground();
-
-Schedule::command('conversions:report --previous')
-    ->dailyAt('09:00')
-    ->timezone('Europe/Oslo')
-    ->withoutOverlapping()
-    ->runInBackground();
 
 /*
  * Звіти в Telegram ботом ERM за налаштуваннями сторінки «Звіти в Telegram» (кому й коли — у БД, не в коді).
- * Окремо від conversions:report вище (бот Claude, власнику), той розклад не чіпати.
  * Щохвилини: шле звіти, чий час настав; пропущений запуск дошлеться протягом 30 хв. docs/modules/telegram-reports.md
  */
 Schedule::command('reports:dispatch')
