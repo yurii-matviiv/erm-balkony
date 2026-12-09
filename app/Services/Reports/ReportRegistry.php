@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Services\Reports\Types\ConversionsReport;
+use App\Services\Reports\Types\ManagerConversionReport;
 use App\Services\Reports\Types\ManagerNewLeadsReport;
 use App\Services\Reports\Types\MissedCallsReport;
 
@@ -11,6 +12,7 @@ class ReportRegistry
 {
     public const TYPES = [
         'conversions' => ConversionsReport::class,
+        'manager_conversion' => ManagerConversionReport::class,
         'manager_new_leads' => ManagerNewLeadsReport::class,
         'missed_calls' => MissedCallsReport::class,
     ];

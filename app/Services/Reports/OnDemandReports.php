@@ -21,6 +21,7 @@ class OnDemandReports
     public const COMMANDS = [
         '/missed' => ['type' => 'missed_calls', 'button' => '📞 Пропущені дзвінки'],
         '/new' => ['type' => 'manager_new_leads', 'button' => '🆕 Нові заявки'],
+        '/conversion' => ['type' => 'manager_conversion', 'button' => '📈 Конверсія менеджерів'],
         '/conversions' => ['type' => 'conversions', 'button' => '📊 Конверсії'],
     ];
 
@@ -75,7 +76,7 @@ class OnDemandReports
 
         foreach (self::COMMANDS as $meta) {
             // Керівники бачать пропущені й нові заявки всіх менеджерів без призначення; «Конверсії» — лише власник або призначені.
-            $open = $this->isSupervisor($user) && in_array($meta['type'], ['missed_calls', 'manager_new_leads'], true);
+            $open = $this->isSupervisor($user) && in_array($meta['type'], ['missed_calls', 'manager_new_leads', 'manager_conversion'], true);
             if ($isAdmin ? ReportRegistry::make($meta['type']) !== null : ($open || in_array($meta['type'], $mine, true))) {
                 $available[$meta['type']] = $meta['button'];
             }
