@@ -636,7 +636,11 @@ class EditOrder extends EditRecord
                         Select::make('supplier_id')
                             ->label('Постачальник вікон')
                             ->placeholder('Не вибрано')
-                            ->options(fn () => \App\Models\Supplier::query()->orderBy('name')->pluck('name', 'id'))
+                            // Лише постачальники, з якими працюємо (картки-дослідження сюди не потрапляють),
+                            // плюс уже вибраний у цьому замовленні, навіть якщо його потім позначили неактивним.
+                            ->options(fn (?\App\Models\Order $record) => \App\Models\Supplier::query()
+                                ->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $record?->supplier_id))
+                                ->orderBy('name')->pluck('name', 'id'))
                             ->searchable()
                             ->live(),
                     ]),

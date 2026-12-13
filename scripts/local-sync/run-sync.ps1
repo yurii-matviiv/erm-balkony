@@ -16,6 +16,17 @@ $php = Get-ChildItem 'D:\laragon\bin\php' -Directory | Where-Object { $_.Name -l
        Sort-Object Name -Descending | Select-Object -First 1
 $phpExe = Join-Path $php.FullName 'php.exe'
 $log = Join-Path $project 'storage\logs\local-sync.log'
+# The sync writes into the LOCAL MySQL (Laragon). After a PC restart Laragon starts but does not always start its services,
+# so MySQL may be down (log: "target machine actively refused it"). Start it ourselves and wait, then sync.
+function Test-Mysql { try { $c = New-Object Net.Sockets.TcpClient; $c.Connect('127.0.0.1', 3306); $c.Close(); return $true } catch { return $false } }
+if (-not (Test-Mysql)) {
+    $my = Get-ChildItem 'D:\laragon\bin\mysql' -Directory | Sort-Object Name -Descending | Select-Object -First 1
+    $mysqld = Join-Path $my.FullName 'bin\mysqld.exe'
+    $ini = Join-Path $my.FullName 'my.ini'
+    Start-Process -FilePath $mysqld -ArgumentList ('--defaults-file="' + $ini + '"') -WindowStyle Hidden
+    for ($i = 0; $i -lt 30 -and -not (Test-Mysql); $i++) { Start-Sleep -Seconds 2 }
+    Add-Content -Path $log -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' MySQL was down, started by run-sync.ps1: ' + $(if (Test-Mysql) { 'OK' } else { 'STILL DOWN' }))
+}
 $sec = Get-Content 'D:\laragon\www\_archive\old-db-dumps\auto-sync\ro.pwd' | ConvertTo-SecureString
 $env:LEGACY_DB_HOST = 'balkonio.mysql.tools'
 $env:LEGACY_DB_PORT = '3306'

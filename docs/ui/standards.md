@@ -71,6 +71,11 @@
 - Шапка КОЖНОЇ таблиці Filament залипає при гортанні автоматично: компонент `sticky-table-header` підключено глобально (`AppServiceProvider` → `STYLES_AFTER`, поруч із `table-header-styles`). На сторінках не додавати ні `@include`, ні обгорток.
 - Таблиця вміщується по ширині → нативний `position: sticky` (плавно); ширша за картку → зсув через JS (може трохи смикатись, бо sticky у контейнері з горизонтальною прокруткою неможливий). Таблиці в модальних вікнах не чіпаються.
 
+### 4.5 Редагування на місці (`<x-inline-edit>`)
+- Вигляд: значення показано як звичайний текст з іконкою зліва і підписом над ним; по кліку на значення воно стає полем вводу **в тій самій коробці** (однакові висота, відступи, шрифт, рамка), тому нічого не стрибає. Зберігається одразу після завершення вводу (вийшли з поля або Enter; Esc — скасувати). Поруч коротко з'являється галочка. Некоректне значення не зберігається: повідомлення і повернення старого тексту.
+- Де задано: `resources/views/components/inline-edit.blade.php` (стилі `.ie-*` у ньому ж). Підключення: `<x-inline-edit model="…" :id="…" field="…" :value="…" label="…" icon="heroicon-o-…" />`; додатково `multiline`, `type` (tel/email), `link` (іконка-посилання: дзвінок/пошта), `editable` (false — лише показ).
+- На сторінці (Livewire) має бути метод `saveField(string $model, ?int $id, string $field, ?string $value): array` — перевіряє право, правила поля й зберігає. Приклад — `SupplierResource\Pages\ViewSupplier`, картка `supplier-card.blade.php`. Нові картки записів із редагуванням на місці робити так само.
+
 ### 4.4 Інші глобальні стилі та компоненти
 Файли в `resources/views/filament/components/`: `table-header-styles` (шапка таблиць), `sticky-table-header`, `simple-pager`, `page-width-styles` (ширина сторінок), `filled-badge-styles` (бейджі), `status-bar`-компоненти (`lead-indicators-bar` та ін.), `page-doc` (довідка сторінки). Загальні правила (колір, радіуси 3px, хлібні крихти): [general-look.md](general-look.md). Форми, картки, статус-бар: [forms-cards.md](forms-cards.md).
 

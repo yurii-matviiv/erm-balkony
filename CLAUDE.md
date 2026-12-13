@@ -74,6 +74,7 @@ php artisan schedule:work                           # ⚠️ локально Н
 | [modules/finance.md](docs/modules/finance.md) | Платежі, взаєморозрахунки, аналітика рахунків, аналітика замовлень, З/П (див. також [INVOICE-ANALYTICS.md](docs/INVOICE-ANALYTICS.md)) |
 | [modules/integrations.md](docs/modules/integrations.md) | Мобільні оператори, Binotel, офлайн-конверсії Google Ads |
 | [modules/telegram.md](docs/modules/telegram.md) | Telegram-бот ERM: `TelegramSender`, налаштування, сайт/стара CRM, що далі |
+| [modules/suppliers.md](docs/modules/suppliers.md) | Постачальники: картка з редагуванням на місці, контакти, платіжні профілі, міст у стару CRM |
 | [modules/recruitment.md](docs/modules/recruitment.md) | Форма набору персоналу, кандидати, аналітика форми |
 | [modules/marketing.md](docs/modules/marketing.md) | Експорт лідів для агентства, **SEO: позиції Google (Search Console)** |
 | [modules/dashboard.md](docs/modules/dashboard.md) | Дашборд |

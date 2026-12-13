@@ -3,34 +3,32 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\SupplierResource\Pages\ListSuppliers;
+use App\Filament\Resources\SupplierResource\Pages\ViewSupplier;
 use App\Models\Supplier;
 use App\Services\Sync\LegacySupplierBridge;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Schemas\Components\View as SchemaView;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
 /**
- * Suppliers are intentionally a "modal resource": only the `index` route is
- * registered below (no create/edit pages). Filament's CreateAction and
- * EditAction automatically fall back to a modal form when no dedicated
- * page exists for that operation, instead of navigating to a separate
- * page. This was a deliberate UX choice (per user request) — supplier
- * records are simple enough that a full page navigation felt heavy, and a
- * modal that opens/closes without a page reload is faster to work with.
+ * Постачальники: список (index) + картка (view). Створення — коротке модальне вікно зі списку
+ * (після збереження відкривається картка). Редагування — прямо в картці: клік по значенню
+ * перетворює його на поле, зберігається одразу після вводу (ViewSupplier + <x-inline-edit>).
+ * Окремої сторінки редагування й модального редагування більше немає.
  *
- * Both child collections (contacts, payment profiles) are edited inline
- * via Repeater fields with ->relationship(), so creating/editing a
- * supplier and all of its contacts/payment profiles happens in one single
- * modal submit — no separate relation manager screens.
+ * Контакти й платіжні профілі — блоки в тій самій картці. Форма нижче (form()) використовується
+ * лише для створення.
  */
 class SupplierResource extends Resource
 {
@@ -52,6 +50,22 @@ class SupplierResource extends Resource
                 ->required()
                 ->maxLength(255)
                 ->columnSpanFull(),
+
+            Toggle::make('is_active')
+                ->label('Працюємо з ним')
+                ->helperText('Вимкнено — це лише картка для дослідження (ми з цією компанією ще не працюємо).')
+                ->default(false)
+                ->columnSpanFull(),
+
+            TextInput::make('website')
+                ->label('Сайт')
+                ->url()
+                ->maxLength(500),
+
+            TextInput::make('request_form_url')
+                ->label('Форма запиту')
+                ->url()
+                ->maxLength(500),
 
             Textarea::make('notes')
                 ->label('Нотатки')
@@ -161,6 +175,17 @@ class SupplierResource extends Resource
     {
         return $table
             ->columns([
+                // Зелена галочка — працюємо з постачальником; сіра риска — лише картка (дослідження).
+                IconColumn::make('is_active')
+                    ->label('Працюємо')
+                    ->boolean()
+                    ->trueIcon('heroicon-s-check-circle')
+                    ->trueColor('success')
+                    ->falseIcon('heroicon-o-minus-circle')
+                    ->falseColor('gray')
+                    ->tooltip(fn (Supplier $record): string => $record->is_active ? 'Працюємо з ним' : 'Не працюємо (дослідження)')
+                    ->sortable(),
+
                 TextColumn::make('name')
                     ->label('Назва')
                     ->searchable(),
@@ -175,20 +200,20 @@ class SupplierResource extends Resource
                     ->counts('paymentProfiles')
                     ->badge(),
 
+                TextColumn::make('website')
+                    ->label('Сайт')
+                    ->limit(40)
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('created_at')
                     ->label('Створено')
                     ->dateTime('d.m.Y H:i')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->recordUrl(fn (Supplier $record): string => static::getUrl('view', ['record' => $record]))
             ->recordActions([
-                EditAction::make()
-                    ->modalWidth('2xl')
-                    // Same "Також додати в стару CRM" bridge as on create
-                    // (see the toggle's docblock above) — lets a supplier
-                    // that was created WITHOUT ticking the box get pushed
-                    // to the old CRM later, from its edit modal.
-                    ->after(fn (Supplier $record, array $data) => static::pushToLegacyIfRequested($record, $data)),
+                ViewAction::make()->label('Відкрити картку'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
@@ -201,15 +226,28 @@ class SupplierResource extends Resource
     public static function getPages(): array
     {
         return [
-            // Only the list page is registered on purpose — see the class
-            // docblock. Create/edit happen in modals on this same page.
             'index' => ListSuppliers::route('/'),
+            'view' => ViewSupplier::route('/{record}'),
         ];
     }
 
+    /** Картка: усі поля з іконками, редагування на місці. */
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema->components([
+            SchemaView::make('filament.resources.supplier-resource.components.supplier-card')->columnSpanFull(),
+        ]);
+    }
+
+    /** Хто може редагувати — може й відкрити картку (як у клієнтів). */
+    public static function canView(\Illuminate\Database\Eloquent\Model $record): bool
+    {
+        return static::canEdit($record) || parent::canView($record);
+    }
+
     /**
-     * Shared by CreateAction::after() (ListSuppliers) and EditAction::after()
-     * (table() above) — the "Також додати в стару CRM" toggle behaves
+     * Shared by CreateAction::after() (ListSuppliers); у картці то окрема дія «Додати в стару CRM»
+     * (ViewSupplier) — the "Також додати в стару CRM" toggle behaves
      * identically regardless of which modal triggered the save.
      */
     public static function pushToLegacyIfRequested(Supplier $record, array $data): void

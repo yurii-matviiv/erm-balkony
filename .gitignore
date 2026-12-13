@@ -29,3 +29,6 @@ import-legacy-dump.bat
 
 .env.bak-*
 _to_delete/
+
+# Завантажені з хостингу копії/бекапи (1,8 ГБ), в репозиторій не потрапляють
+/_hosting-download

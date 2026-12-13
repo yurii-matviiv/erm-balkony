@@ -60,7 +60,7 @@ php artisan sync:legacy  (SyncMapperRegistry → мапери, upsert за legac
 - Кожна нова таблиця, яку синхронізуємо, повинна мати nullable unique колонку `legacy_id` — без неї `AbstractSyncMapper` впаде (так і сталося з `candidates`, виправлено окремою міграцією `add_legacy_id_to_candidates_table`).
 - **Два старих джерела в одну нову таблицю** (`CandidatesSyncMapper` з `candidates` + `AddCandidateSyncMapper` з `add_candidate`, обидва пишуть у нову `candidates`): щоб уникнути конфлікту id (обидві старі таблиці мають свою нумерацію з 1), `AddCandidateSyncMapper` зсуває свій `legacy_id` на `+1_000_000` і перевизначає `resolveLegacyId()`/`syncedQuery()` з `AbstractSyncMapper` (ці два hook-методи додані спеціально для такого випадку).
 - Один старий рядок може породжувати **кілька** нових записів у різних таблицях через `afterUpsert($oldRow, $newId)` — приклади: `UsersSyncMapper` призначає роль; `ClientsSyncMapper`/`SuppliersSyncMapper` нічого зайвого не створюють; `CandidatesSyncMapper`/`AddCandidateSyncMapper` додатково створюють/оновлюють пов'язаний `vacancy_applications` запис.
-- Поточні мапери: `UsersSyncMapper`, `ClientsSyncMapper`, `SuppliersSyncMapper`, `CandidatesSyncMapper`, `AddCandidateSyncMapper`.
+- Поточні мапери: `UsersSyncMapper`, `ClientsSyncMapper`, ~~`SuppliersSyncMapper`~~ (вимкнений з 13.12.2026, див. `docs/modules/suppliers.md`), `CandidatesSyncMapper`, `AddCandidateSyncMapper`.
 
 ### Одноразові, нерегулярні скрипти переносу (НЕ мапери)
 

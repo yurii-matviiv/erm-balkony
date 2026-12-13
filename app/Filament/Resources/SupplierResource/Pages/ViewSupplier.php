@@ -1,0 +1,205 @@
+<?php
+
+namespace App\Filament\Resources\SupplierResource\Pages;
+
+use App\Filament\Resources\SupplierResource;
+use App\Models\Supplier;
+use App\Services\Sync\LegacySupplierBridge;
+use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Resources\Pages\ViewRecord;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * Картка постачальника (замість модального вікна): усі поля показані як звичайний
+ * текст з іконками, а по кліку на значення воно стає полем вводу прямо на місці.
+ * Зберігається одразу, як тільки закінчили вводити (див. components/inline-edit.blade.php).
+ *
+ * Контакти й платіжні профілі — блоки на цій же сторінці; додати/видалити — через
+ * стандартні дії Filament (з підтвердженням для видалення).
+ */
+class ViewSupplier extends ViewRecord
+{
+    protected static string $resource = SupplierResource::class;
+
+    public function getTitle(): string|\Illuminate\Contracts\Support\Htmlable
+    {
+        return 'Картка постачальника';
+    }
+
+    /** Правила перевірки кожного поля: модель на сторінці => поле => правила. */
+    private function rules(): array
+    {
+        return [
+            'supplier' => [
+                'name' => ['required', 'string', 'max:255'],
+                'notes' => ['nullable', 'string', 'max:5000'],
+                'website' => ['nullable', 'url', 'max:500'],
+                'request_form_url' => ['nullable', 'url', 'max:500'],
+            ],
+            'contact' => [
+                'name' => ['required', 'string', 'max:255'],
+                'position' => ['nullable', 'string', 'max:255'],
+                'phone' => ['nullable', 'string', 'max:30'],
+                'email' => ['nullable', 'email', 'max:255'],
+                'viber' => ['nullable', 'string', 'max:30'],
+                'comment' => ['nullable', 'string', 'max:5000'],
+            ],
+            'profile' => [
+                'payer_name' => ['required', 'string', 'max:255'],
+                'tax_id' => ['nullable', 'string', 'max:50'],
+                'bank_name' => ['nullable', 'string', 'max:255'],
+                'iban' => ['nullable', 'string', 'max:34'],
+                'mfo' => ['nullable', 'string', 'max:10'],
+                'comment' => ['nullable', 'string', 'max:5000'],
+            ],
+        ];
+    }
+
+    private const LABELS = [
+        'name' => 'Назва / Ім\'я', 'notes' => 'Нотатки', 'website' => 'Сайт', 'request_form_url' => 'Форма запиту', 'position' => 'Посада', 'phone' => 'Телефон',
+        'email' => 'Електронна пошта', 'viber' => 'Viber', 'comment' => 'Коментар', 'payer_name' => 'Платник',
+        'tax_id' => 'ЄДРПОУ/ІПН', 'bank_name' => 'Банк', 'iban' => 'IBAN', 'mfo' => 'МФО',
+    ];
+
+    /**
+     * Викликається з поля, що редагується на місці. Повертає ['ok' => bool, 'value' => збережений текст].
+     * Недопустиме значення не зберігається — користувач бачить повідомлення, поле повертається до старого.
+     */
+    public function saveField(string $model, ?int $id, string $field, ?string $value): array
+    {
+        /** @var Supplier $supplier */
+        $supplier = $this->getRecord();
+
+        abort_unless(SupplierResource::canEdit($supplier), 403);
+
+        $rules = $this->rules()[$model][$field] ?? null;
+        abort_if($rules === null, 422);
+
+        $value = trim((string) $value);
+        $value = $value === '' ? null : $value;
+
+        // Посилання без «https://» доповнюємо самі, щоб не змушувати його вводити.
+        if ($value !== null && in_array($field, ['website', 'request_form_url'], true) && ! preg_match('~^https?://~i', $value)) {
+            $value = 'https://'.$value;
+        }
+
+        $validator = Validator::make(
+            [$field => $value],
+            [$field => $rules],
+            [],
+            [$field => self::LABELS[$field] ?? $field],
+        );
+
+        if ($validator->fails()) {
+            Notification::make()->title('Не збережено')->body($validator->errors()->first())->danger()->send();
+
+            return ['ok' => false, 'value' => null];
+        }
+
+        $target = match ($model) {
+            'supplier' => $supplier,
+            'contact' => $supplier->contacts()->findOrFail($id),
+            'profile' => $supplier->paymentProfiles()->findOrFail($id),
+        };
+
+        $target->update([$field => $value]);
+
+        return ['ok' => true, 'value' => (string) ($value ?? '')];
+    }
+
+    /** Перемикач «Працюємо з ним» у шапці картки: зберігається одразу. */
+    public function setActive(bool $active): void
+    {
+        /** @var Supplier $supplier */
+        $supplier = $this->getRecord();
+
+        abort_unless(SupplierResource::canEdit($supplier), 403);
+
+        $supplier->update(['is_active' => $active]);
+
+        Notification::make()
+            ->title($active ? 'Позначено: працюємо з цим постачальником' : 'Позначено: не працюємо (лише картка)')
+            ->success()
+            ->send();
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('back')
+                ->label('До списку')
+                ->icon('heroicon-o-arrow-left')
+                ->color('gray')
+                ->url(SupplierResource::getUrl('index')),
+
+            // Тимчасовий міст, поки менеджери ще працюють у старій CRM (див. LegacySupplierBridge).
+            // Раніше це був перемикач у формі; тепер — окрема дія, доступна, поки постачальника ще немає в старій CRM.
+            Action::make('pushToLegacy')
+                ->label('Додати в стару CRM')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->color('gray')
+                ->requiresConfirmation()
+                ->modalDescription('Тимчасово, поки менеджери ще працюють у старій системі. Додає постачальника і до старої CRM; повторно це зробити не можна.')
+                ->visible(fn (): bool => $this->getRecord()->is_active && $this->getRecord()->legacy_id === null && SupplierResource::canEdit($this->getRecord()))
+                ->action(function (): void {
+                    app(LegacySupplierBridge::class)->pushToLegacy($this->getRecord());
+                    $this->getRecord()->refresh();
+                }),
+        ];
+    }
+
+    /** «Додати контакт»: питаємо лише ім'я, решту людина заповнить у картці. */
+    public function addContactAction(): Action
+    {
+        return Action::make('addContact')
+            ->label('Додати контакт')
+            ->modalWidth('md')
+            ->schema([
+                TextInput::make('name')->label("Ім'я")->required()->maxLength(255),
+            ])
+            ->action(function (array $data): void {
+                $this->getRecord()->contacts()->create(['name' => $data['name']]);
+            });
+    }
+
+    public function deleteContactAction(): Action
+    {
+        return Action::make('deleteContact')
+            ->label('Видалити контакт')
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading('Видалити контакт?')
+            ->modalDescription('Контакт буде видалено без можливості відновлення.')
+            ->action(function (array $arguments): void {
+                $this->getRecord()->contacts()->whereKey($arguments['id'] ?? 0)->delete();
+            });
+    }
+
+    public function addPaymentProfileAction(): Action
+    {
+        return Action::make('addPaymentProfile')
+            ->label('Додати платіжний профіль')
+            ->modalWidth('md')
+            ->schema([
+                TextInput::make('payer_name')->label('Платник (ФОП/юр. особа)')->required()->maxLength(255),
+            ])
+            ->action(function (array $data): void {
+                $this->getRecord()->paymentProfiles()->create(['payer_name' => $data['payer_name']]);
+            });
+    }
+
+    public function deletePaymentProfileAction(): Action
+    {
+        return Action::make('deletePaymentProfile')
+            ->label('Видалити платіжний профіль')
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading('Видалити платіжний профіль?')
+            ->modalDescription('Профіль буде видалено без можливості відновлення.')
+            ->action(function (array $arguments): void {
+                $this->getRecord()->paymentProfiles()->whereKey($arguments['id'] ?? 0)->delete();
+            });
+    }
+}

@@ -17,7 +17,6 @@ use App\Services\Sync\Mappers\OrderPaymentsSyncMapper;
 use App\Services\Sync\Mappers\OrdersSyncMapper;
 use App\Services\Sync\Mappers\PaidInvoiceToSupplierFileSyncMapper;
 use App\Services\Sync\Mappers\SpecificationFileSyncMapper;
-use App\Services\Sync\Mappers\SuppliersSyncMapper;
 use App\Services\Sync\Mappers\UsersSyncMapper;
 
 /**
@@ -37,7 +36,11 @@ class SyncMapperRegistry
         return [
             new UsersSyncMapper,
             new ClientsSyncMapper,
-            new SuppliersSyncMapper,
+            // ВИМКНЕНО 13.12.2026 за рішенням власника: постачальники більше не синхронізуються зі старої CRM —
+            // довідник (активність, сайт, контакти, нові компанії) ведеться лише в новій ERM, вручну.
+            // Раніше синк щодня перезаписував назву й нотатки (затирав би правки в картці).
+            // Наявні постачальники лишаються з legacy_id — замовлення й оплати й далі зв'язуються з ними.
+            // new SuppliersSyncMapper,
             new CandidatesSyncMapper,
             new AddCandidateSyncMapper,
             // Must run AFTER UsersSyncMapper and ClientsSyncMapper — it
