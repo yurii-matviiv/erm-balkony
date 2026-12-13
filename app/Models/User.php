@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Casts\PhoneCast;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -31,6 +32,8 @@ class User extends Authenticatable implements FilamentUser
             'email_verified_at' => 'datetime',
             'telegram_linked_at' => 'datetime',
             'viber_is' => 'boolean',
+            'phone' => PhoneCast::class,
+            'additional_phone' => PhoneCast::class,
             'password' => 'hashed',
         ];
     }

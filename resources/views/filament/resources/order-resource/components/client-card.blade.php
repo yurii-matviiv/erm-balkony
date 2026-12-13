@@ -3,7 +3,7 @@
     $initials = $client
         ? mb_strtoupper(mb_substr(trim((string) ($client->last_name ?: $client->first_name)), 0, 1).mb_substr(trim((string) ($client->last_name ? $client->first_name : $client->middle_name)), 0, 1))
         : '?';
-    $digits = preg_replace('/\D/', '', (string) $client?->phone);
+    $digits = \App\Support\Phone::digits($client?->phone);
     $digits2 = preg_replace('/\D/', '', (string) $client?->phone2);
     // Binotel history is searched by the national format (0XXXXXXXXX), without the "38" country code.
     $binotelNumber = str_starts_with($digits, '380') ? substr($digits, 2) : $digits;
@@ -44,14 +44,14 @@
             <div style="{{ $row }}"{!! $rowClick !!}>
                 <span style="{{ $label }}">Телефон</span>
                 @if ($digits !== '')
-                    <a class="text-sm font-medium text-primary-600 hover:underline" x-on:click.stop href="tel:+{{ $digits }}">{{ $client->phone }}</a>
+                    <a class="text-sm font-medium text-primary-600 hover:underline" x-on:click.stop href="tel:+{{ $digits }}">{{ \App\Support\Phone::format($client->phone) }}</a>
                 @else <span class="text-sm text-gray-500">—</span> @endif
                 @if ($digits2 !== '')
-                    <span class="text-gray-400"> · </span><a class="text-sm text-primary-600 hover:underline" x-on:click.stop href="tel:+{{ $digits2 }}">{{ $client->phone2 }}</a>
+                    <span class="text-gray-400"> · </span><a class="text-sm text-primary-600 hover:underline" x-on:click.stop href="tel:+{{ $digits2 }}">{{ \App\Support\Phone::format($client->phone2) }}</a>
                 @endif
             </div>
             @if ($client->viber)
-                <div style="{{ $row }}"{!! $rowClick !!}><span style="{{ $label }}">Viber</span><span class="text-sm text-gray-950 dark:text-white">{{ $client->viber }}</span></div>
+                <div style="{{ $row }}"{!! $rowClick !!}><span style="{{ $label }}">Viber</span><span class="text-sm text-gray-950 dark:text-white">{{ \App\Support\Phone::format($client->viber) }}</span></div>
             @endif
             <div style="{{ $row }}"{!! $rowClick !!}>
                 <span style="{{ $label }}">Адреса клієнта</span>

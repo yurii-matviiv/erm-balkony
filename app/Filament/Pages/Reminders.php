@@ -177,7 +177,7 @@ class Reminders extends Page implements HasTable
 
                 TextColumn::make('lead.client.full_name')
                     ->label('Клієнт')
-                    ->description(fn (ManagerReminder $record): ?string => $record->lead?->client?->phone)
+                    ->description(fn (ManagerReminder $record): ?string => \App\Support\Phone::format($record->lead?->client?->phone))
                     ->placeholder('—'),
 
                 TextColumn::make('reminder_text')

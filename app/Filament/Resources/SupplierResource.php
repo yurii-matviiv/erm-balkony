@@ -110,19 +110,14 @@ class SupplierResource extends Resource
                         ->label('Посада')
                         ->maxLength(255),
 
-                    TextInput::make('phone')
-                        ->label('Телефон')
-                        ->tel()
-                        ->maxLength(30),
+                    \App\Support\Phone::field('phone', 'Телефон'),
 
                     TextInput::make('email')
                         ->label('Email')
                         ->email()
                         ->maxLength(255),
 
-                    TextInput::make('viber')
-                        ->label('Viber')
-                        ->maxLength(30),
+                    \App\Support\Phone::field('viber', 'Viber (номер телефону)'),
 
                     Textarea::make('comment')
                         ->label('Коментар')

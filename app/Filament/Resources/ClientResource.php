@@ -93,20 +93,11 @@ class ClientResource extends Resource
             TextInput::make('first_name')->label("Ім'я")->maxLength(255),
             TextInput::make('middle_name')->label('По батькові')->maxLength(255),
 
-            TextInput::make('phone')
-                ->label('Телефон')
-                ->tel()
-                ->required()
-                ->maxLength(30),
+            \App\Support\Phone::field('phone', 'Телефон')->required(),
 
-            TextInput::make('phone2')
-                ->label('Телефон (додатковий)')
-                ->tel()
-                ->maxLength(30),
+            \App\Support\Phone::field('phone2', 'Телефон (додатковий)'),
 
-            TextInput::make('viber')
-                ->label('Viber')
-                ->maxLength(30),
+            \App\Support\Phone::field('viber', 'Viber (номер телефону)'),
 
             // E-mail sits above the physical address.
             TextInput::make('email')
@@ -187,10 +178,12 @@ class ClientResource extends Resource
 
                 TextColumn::make('phone')
                     ->label('Телефон')
-                    ->searchable(),
+                    ->formatStateUsing(fn ($state): string => \App\Support\Phone::format($state))
+                    ->searchable(query: fn ($query, string $search) => \App\Support\Phone::applySearch($query, 'phone', $search)),
 
                 TextColumn::make('phone2')
                     ->label('Телефон 2')
+                    ->formatStateUsing(fn ($state): string => \App\Support\Phone::format($state))
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('email')
@@ -200,6 +193,7 @@ class ClientResource extends Resource
 
                 TextColumn::make('viber')
                     ->label('Viber')
+                    ->formatStateUsing(fn ($state): string => \App\Support\Phone::format($state))
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('full_address')

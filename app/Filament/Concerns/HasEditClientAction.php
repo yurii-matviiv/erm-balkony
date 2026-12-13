@@ -64,9 +64,9 @@ trait HasEditClientAction
                 TextInput::make('last_name')->label('Прізвище')->maxLength(255),
                 TextInput::make('first_name')->label("Ім'я")->required()->maxLength(255),
                 TextInput::make('middle_name')->label('По батькові')->maxLength(255),
-                TextInput::make('phone')->label('Телефон')->tel()->required()->maxLength(30),
-                TextInput::make('phone2')->label('Телефон 2')->tel()->maxLength(30),
-                TextInput::make('viber')->label('Viber')->maxLength(30),
+                \App\Support\Phone::field('phone', 'Телефон')->required(),
+                \App\Support\Phone::field('phone2', 'Телефон 2'),
+                \App\Support\Phone::field('viber', 'Viber (номер телефону)'),
             ]),
             // E-mail sits above the physical address.
             TextInput::make('email')

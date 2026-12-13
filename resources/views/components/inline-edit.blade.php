@@ -9,6 +9,7 @@
       label, icon      — підпис над значенням і іконка зліва
       multiline        — багаторядкове (textarea)
       type             — text | tel | email
+      mask             — 'phone' = єдина маска телефону (App\Support\Phone::MASK, стандарт 4.6); значення передавати вже у масці
       link             — необов'язкове посилання (дзвінок, пошта): маленька іконка праворуч, клік по ній НЕ відкриває редагування
       editable         — false: лише показ (без права редагування)
       readonlyHint     — підказка для поля, що не редагується
@@ -29,6 +30,7 @@
     'placeholder' => '—',
     // Номер, який кнопка «Скопіювати основний номер» підставить, коли поле порожнє (Viber/Telegram).
     'copyFrom' => null,
+    'mask' => null,
 ])
 
 @once
@@ -122,6 +124,7 @@
                       x-on:keydown.escape.prevent="cancel()"></textarea>
         @else
             <input x-ref="input" x-show="editing" x-cloak type="{{ $type }}" class="ie-box ie-input"
+                   @if ($mask === 'phone') x-mask="{{ \App\Support\Phone::MASK }}" placeholder="+38 (0__) ___-__-__" @endif
                    x-model="value"
                    x-on:blur="commit()"
                    x-on:keydown.enter.prevent="$refs.input.blur()"

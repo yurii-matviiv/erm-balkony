@@ -136,7 +136,7 @@ class OrderResource extends Resource
                     ->label('Клієнт')
                     ->wrapHeader()
                     ->toggleable()
-                    ->description(fn (Order $record): ?string => $record->client?->phone)
+                    ->description(fn (Order $record): ?string => \App\Support\Phone::format($record->client?->phone))
                     // The row opens the order; THIS cell opens the client card (as in the old CRM: /client/{id}).
                     ->url(fn (Order $record): ?string => $record->client && ClientResource::canEdit($record->client)
                         ? ClientResource::getUrl('view', ['record' => $record->client_id])

@@ -66,15 +66,11 @@ class VacancyApplicationResource extends Resource
                 ->label('Кандидат (телефон або ПІБ)')
                 ->relationship('candidate', 'phone')
                 ->searchable(['phone', 'last_name', 'first_name'])
-                ->getOptionLabelFromRecordUsing(fn (Candidate $record): string => "{$record->full_name} — {$record->phone}")
+                ->getOptionLabelFromRecordUsing(fn (Candidate $record): string => "{$record->full_name} — ".\App\Support\Phone::format($record->phone))
                 ->preload()
                 ->required()
                 ->createOptionForm([
-                    TextInput::make('phone')
-                        ->label('Телефон')
-                        ->tel()
-                        ->required()
-                        ->maxLength(30),
+                    \App\Support\Phone::field('phone', 'Телефон')->required(),
 
                     TextInput::make('last_name')
                         ->label('Прізвище')
@@ -134,7 +130,7 @@ class VacancyApplicationResource extends Resource
                 TextColumn::make('candidate.full_name')
                     ->label('ПІБ')
                     ->searchable(['last_name', 'first_name', 'middle_name'])
-                    ->description(fn (VacancyApplication $record): ?string => $record->candidate?->phone),
+                    ->description(fn (VacancyApplication $record): ?string => \App\Support\Phone::format($record->candidate?->phone)),
 
                 TextColumn::make('vacancy.name')
                     ->label('Вакансія')

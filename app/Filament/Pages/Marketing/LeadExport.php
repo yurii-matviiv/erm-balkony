@@ -188,7 +188,8 @@ class LeadExport extends Page implements HasTable
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('phone')
-                    ->label('телефон'),
+                    ->label('телефон')
+                    ->formatStateUsing(fn ($state): string => \App\Support\Phone::format($state)),
 
                 TextColumn::make('total_price')
                     ->label('сума')

@@ -71,7 +71,7 @@ class LeadResource extends Resource
                 ->columnSpanFull()
                 ->relationship('client', 'phone')
                 ->searchable(['phone', 'last_name', 'first_name'])
-                ->getOptionLabelFromRecordUsing(fn (Client $record): string => "{$record->phone} — {$record->full_name}")
+                ->getOptionLabelFromRecordUsing(fn (Client $record): string => \App\Support\Phone::format($record->phone)." — {$record->full_name}")
                 ->preload()
                 ->required()
                 ->live()
@@ -94,12 +94,14 @@ class LeadResource extends Resource
                         ->default('client')
                         ->required(),
 
-                    TextInput::make('phone')
-                        ->label('Телефон')
-                        ->tel()
+                    \App\Support\Phone::field('phone', 'Телефон')
                         ->required()
-                        ->unique('clients', 'phone')
-                        ->maxLength(30),
+                        // Унікальність — за збереженим форматом (380XXXXXXXXX), а не за текстом у масці.
+                        ->rules([fn (): \Closure => function (string $attribute, $value, \Closure $fail): void {
+                            if (\App\Models\Client::query()->where('phone', \App\Support\Phone::normalize($value))->exists()) {
+                                $fail('Клієнт із таким телефоном уже є.');
+                            }
+                        }]),
 
                     TextInput::make('last_name')->label('Прізвище')->maxLength(255),
                     TextInput::make('first_name')->label("Ім'я")->required()->maxLength(255),
@@ -315,7 +317,7 @@ class LeadResource extends Resource
                     // Ім'я — не більше 20 символів, далі «...» (щоб колонка не розтягувалась); повне ім'я — у підказці.
                     ->formatStateUsing(fn ($state, Lead $record): ?string => ($v = static::mask($record, $state)) === null ? null : \Illuminate\Support\Str::limit($v, 20, '...'))
                     ->tooltip(fn (Lead $record): ?string => static::mask($record, $record->client?->full_name))
-                    ->description(fn (Lead $record): ?string => static::mask($record, $record->client?->phone))
+                    ->description(fn (Lead $record): ?string => static::mask($record, \App\Support\Phone::format($record->client?->phone)))
                     // The row opens the lead; THIS cell opens the client card (link colour shows it).
                     ->url(fn (Lead $record): ?string => ! static::hiddenUntilAccepted($record) && $record->client && ClientResource::canEdit($record->client)
                         ? ClientResource::getUrl('view', ['record' => $record->client_id])

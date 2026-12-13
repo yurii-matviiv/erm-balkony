@@ -53,10 +53,10 @@ class ClientsSyncMapper extends AbstractSyncMapper
         return [
             ['old' => 'id', 'new' => 'legacy_id', 'note' => 'технічне поле, для повторної синхронізації без дублів'],
             ['old' => 'name', 'new' => 'first_name', 'note' => 'старе єдине поле "ім\'я" пишеться в first_name як є, без розбиття на прізвище/ім\'я/по-батькові — це окрема майбутня задача'],
-            ['old' => 'phone', 'new' => 'phone', 'note' => 'копіюється як є'],
-            ['old' => 'phone2', 'new' => 'phone2', 'note' => 'копіюється як є'],
+            ['old' => 'phone', 'new' => 'phone', 'note' => 'приводиться до 380XXXXXXXXX (Phone::normalize)'],
+            ['old' => 'phone2', 'new' => 'phone2', 'note' => 'приводиться до 380XXXXXXXXX (Phone::normalize)'],
             ['old' => 'email', 'new' => 'email', 'note' => 'копіюється як є'],
-            ['old' => 'viber', 'new' => 'viber', 'note' => 'копіюється як є'],
+            ['old' => 'viber', 'new' => 'viber', 'note' => 'приводиться до 380XXXXXXXXX (Phone::normalize)'],
             ['old' => 'address', 'new' => 'address', 'note' => 'копіюється як є'],
             ['old' => 'comment', 'new' => 'comment', 'note' => 'копіюється як є'],
             ['old' => 'caller_type', 'new' => 'caller_type', 'note' => 'клієнт / постачальник / спам / інше — копіюється як є (тип «Шукає роботу» є лише в новій ERM і синхронізацією не перезаписується)'],
@@ -108,10 +108,10 @@ class ClientsSyncMapper extends AbstractSyncMapper
 
         return [
             'first_name' => (string) ($oldRow['name'] ?? ''),
-            'phone' => $oldRow['phone'] ?? '',
-            'phone2' => $oldRow['phone2'] ?? null,
+            'phone' => \App\Support\Phone::normalize($oldRow['phone'] ?? '') ?? '',
+            'phone2' => \App\Support\Phone::normalize($oldRow['phone2'] ?? null),
             'email' => $oldRow['email'] ?? null,
-            'viber' => $oldRow['viber'] ?? null,
+            'viber' => \App\Support\Phone::normalize($oldRow['viber'] ?? null),
             'address' => $address,
             'auto_address' => $autoAddress,
             'comment' => $oldRow['comment'] ?? null,

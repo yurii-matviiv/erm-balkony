@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\PhoneCast;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Client extends Model
 {
+    /** Телефони завжди зберігаються як 380XXXXXXXXX (стандарт: docs/ui/standards.md, 4.6). */
+    protected function casts(): array
+    {
+        return [
+            'phone' => PhoneCast::class.':required',
+            'phone2' => PhoneCast::class,
+            'viber' => PhoneCast::class,
+        ];
+    }
+
     /**
      * The staff member who added this client (copied from the old system's
      * `who_added_user_id`, translated to the new user via legacy_id — see

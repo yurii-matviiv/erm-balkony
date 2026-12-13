@@ -1,6 +1,6 @@
 @php
     $phone = $record?->client?->phone;
-    $digits = preg_replace('/\D/', '', (string) $phone);
+    $digits = \App\Support\Phone::digits($phone);
     // Binotel history is searched by the national format (0XXXXXXXXX), without the "38" country code.
     $binotelNumber = str_starts_with($digits, '380') ? substr($digits, 2) : $digits;
 @endphp

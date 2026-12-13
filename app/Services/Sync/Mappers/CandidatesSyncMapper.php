@@ -53,7 +53,7 @@ class CandidatesSyncMapper extends AbstractSyncMapper
     {
         return [
             ['old' => 'id', 'new' => 'legacy_id', 'note' => 'технічне поле, для повторної синхронізації без дублів'],
-            ['old' => 'phone_number', 'new' => 'phone', 'note' => 'копіюється як є'],
+            ['old' => 'phone_number', 'new' => 'phone', 'note' => 'приводиться до 380XXXXXXXXX (Phone::normalize)'],
             ['old' => 'last_name / first_name / middle_name', 'new' => 'те саме', 'note' => 'копіюється як є'],
             ['old' => 'job_vacancy (enum)', 'new' => 'vacancy_applications.vacancy_id', 'note' => 'installer→Монтажник, assistant→Помічник, manager→Менеджер; not_selected пропускається'],
             ['old' => 'advertising_channel (enum)', 'new' => 'vacancy_applications.advertising_channel', 'note' => 'копіюється як є — ті самі значення'],
@@ -77,7 +77,7 @@ class CandidatesSyncMapper extends AbstractSyncMapper
     protected function transformRow(array $oldRow): array
     {
         return [
-            'phone' => $oldRow['phone_number'] ?? '',
+            'phone' => \App\Support\Phone::normalize($oldRow['phone_number'] ?? '') ?? '',
             'last_name' => $oldRow['last_name'] ?? null,
             'first_name' => $oldRow['first_name'] ?? null,
             'middle_name' => $oldRow['middle_name'] ?? null,

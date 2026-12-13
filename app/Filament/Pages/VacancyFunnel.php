@@ -104,7 +104,7 @@ class VacancyFunnel extends Page implements HasTable
             ->columns([
                 TextColumn::make('candidate.full_name')
                     ->label('ПІБ')
-                    ->description(fn (VacancyApplication $record): ?string => $record->candidate?->phone),
+                    ->description(fn (VacancyApplication $record): ?string => \App\Support\Phone::format($record->candidate?->phone)),
 
                 TextColumn::make('vacancy.name')
                     ->label('Вакансія')

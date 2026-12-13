@@ -7,7 +7,7 @@
     $words = preg_split('/\s+/u', trim((string) $supplier->name)) ?: [];
     $initials = mb_strtoupper(mb_substr($words[0] ?? '', 0, 1).mb_substr($words[1] ?? '', 0, 1));
 
-    $digits = fn (?string $v): string => preg_replace('/\D/', '', (string) $v);
+    $digits = fn (?string $v): string => \App\Support\Phone::digits($v);
     // Telegram: @нік -> t.me/нік; номер телефону -> t.me/+номер; інакше без посилання.
     $tgLink = function (?string $v) use ($digits): ?string {
         $v = trim((string) $v);
@@ -91,15 +91,15 @@
             <div style="{{ $grid }}">
                 <x-inline-edit model="contact" :id="$contact->id" field="name" :value="$contact->name" label="Ім'я" icon="heroicon-o-user" :editable="$can" />
                 <x-inline-edit model="contact" :id="$contact->id" field="position" :value="$contact->position" label="Посада" icon="heroicon-o-briefcase" :editable="$can" />
-                <x-inline-edit model="contact" :id="$contact->id" field="phone" :value="$contact->phone" label="Основний телефон" icon="heroicon-o-phone" type="tel" :editable="$can"
+                <x-inline-edit model="contact" :id="$contact->id" field="phone" :value="\App\Support\Phone::format($contact->phone)" mask="phone" label="Основний телефон" icon="heroicon-o-phone" type="tel" :editable="$can"
                     :link="$digits($contact->phone) !== '' ? 'tel:+'.$digits($contact->phone) : null" link-icon="heroicon-o-phone-arrow-up-right" link-title="Подзвонити" />
-                <x-inline-edit model="contact" :id="$contact->id" field="phone2" :value="$contact->phone2" label="Додатковий телефон" icon="heroicon-o-device-phone-mobile" type="tel" :editable="$can"
+                <x-inline-edit model="contact" :id="$contact->id" field="phone2" :value="\App\Support\Phone::format($contact->phone2)" mask="phone" label="Додатковий телефон" icon="heroicon-o-device-phone-mobile" type="tel" :editable="$can"
                     :link="$digits($contact->phone2) !== '' ? 'tel:+'.$digits($contact->phone2) : null" link-icon="heroicon-o-phone-arrow-up-right" link-title="Подзвонити" />
                 <x-inline-edit model="contact" :id="$contact->id" field="email" :value="$contact->email" label="Електронна пошта" icon="heroicon-o-envelope" type="email" :editable="$can"
                     :link="filled($contact->email) ? 'mailto:'.$contact->email : null" link-icon="heroicon-o-paper-airplane" link-title="Написати листа" />
-                <x-inline-edit model="contact" :id="$contact->id" field="viber" :value="$contact->viber" label="Viber (номер телефону)" icon="heroicon-o-chat-bubble-left-right" type="tel" :editable="$can" :copy-from="$contact->phone"
+                <x-inline-edit model="contact" :id="$contact->id" field="viber" :value="\App\Support\Phone::format($contact->viber)" mask="phone" label="Viber (номер телефону)" icon="heroicon-o-chat-bubble-left-right" type="tel" :editable="$can" :copy-from="\App\Support\Phone::format($contact->phone)"
                     :link="$digits($contact->viber) !== '' ? 'viber://chat?number=%2B'.$digits($contact->viber) : null" link-icon="heroicon-o-chat-bubble-oval-left" link-title="Відкрити Viber" />
-                <x-inline-edit model="contact" :id="$contact->id" field="telegram" :value="$contact->telegram" label="Telegram (номер або @нік)" icon="heroicon-o-at-symbol" :editable="$can" :copy-from="$contact->phone"
+                <x-inline-edit model="contact" :id="$contact->id" field="telegram" :value="\App\Support\Phone::format($contact->telegram)" label="Telegram (номер або @нік)" icon="heroicon-o-at-symbol" :editable="$can" :copy-from="\App\Support\Phone::format($contact->phone)"
                     :link="$tgLink($contact->telegram)" link-icon="heroicon-o-paper-airplane" link-title="Відкрити Telegram" />
                 <x-inline-edit model="contact" :id="$contact->id" field="comment" :value="$contact->comment" label="Коментар" icon="heroicon-o-chat-bubble-bottom-center-text" :multiline="true" :editable="$can" />
             </div>

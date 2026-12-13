@@ -86,8 +86,8 @@ class InstallerResource extends Resource
                 TextInput::make('name')->label('ПІБ')->required()->maxLength(100),
                 Toggle::make('is_active')->label('Активний')->inline(false),
 
-                TextInput::make('phone')->label('Телефон')->tel()->maxLength(20),
-                TextInput::make('additional_phone')->label('Додатковий телефон')->tel()->maxLength(20),
+                \App\Support\Phone::field('phone', 'Телефон'),
+                \App\Support\Phone::field('additional_phone', 'Додатковий телефон'),
 
                 TextInput::make('email')
                     ->label('Email')
@@ -137,7 +137,7 @@ class InstallerResource extends Resource
         return $schema->components([
             Section::make()->columns(3)->schema([
                 TextEntry::make('name')->label('ПІБ'),
-                TextEntry::make('phone')->label('Телефон')->placeholder('—'),
+                TextEntry::make('phone')->label('Телефон')->placeholder('—')->formatStateUsing(fn ($state): string => \App\Support\Phone::format($state)),
                 TextEntry::make('is_active')
                     ->label('Активний')
                     ->formatStateUsing(fn ($state): string => $state ? 'Так' : 'Ні')

@@ -3,9 +3,9 @@
     $client = $getRecord();
     $initials = mb_strtoupper(mb_substr(trim((string) ($client->last_name ?: $client->first_name)), 0, 1).mb_substr(trim((string) ($client->last_name ? $client->first_name : $client->middle_name)), 0, 1));
     $fullName = $client->full_name ?: '—';
-    $digits = preg_replace('/\D/', '', (string) $client->phone);
+    $digits = \App\Support\Phone::digits($client->phone);
     $digits2 = preg_replace('/\D/', '', (string) $client->phone2);
-    $digitsViber = preg_replace('/\D/', '', (string) $client->viber);
+    $digitsViber = \App\Support\Phone::digits($client->viber);
     $canEdit = \App\Filament\Resources\ClientResource::canEdit($client);
     $editUrl = \App\Filament\Resources\ClientResource::getUrl('edit', ['record' => $client]);
     $callerType = \App\Models\Client::callerTypeOptions()[(string) $client->caller_type] ?? null;
@@ -39,21 +39,21 @@
     <div style="{{ $row }}">
         <x-filament::icon icon="heroicon-o-phone" style="{{ $ico }}" />
         <div><span style="{{ $label }}">Телефон</span>
-            @if ($digits !== '')<a class="text-sm font-medium text-primary-600 hover:underline" href="tel:+{{ $digits }}">{{ $client->phone }}</a>@else<span class="text-sm text-gray-500">—</span>@endif
+            @if ($digits !== '')<a class="text-sm font-medium text-primary-600 hover:underline" href="tel:+{{ $digits }}">{{ \App\Support\Phone::format($client->phone) }}</a>@else<span class="text-sm text-gray-500">—</span>@endif
         </div>
     </div>
 
     <div style="{{ $row }}">
         <x-filament::icon icon="heroicon-o-device-phone-mobile" style="{{ $ico }}" />
         <div><span style="{{ $label }}">Телефон (додатковий)</span>
-            @if ($digits2 !== '')<a class="text-sm text-primary-600 hover:underline" href="tel:+{{ $digits2 }}">{{ $client->phone2 }}</a>@else<span class="text-sm text-gray-500">—</span>@endif
+            @if ($digits2 !== '')<a class="text-sm text-primary-600 hover:underline" href="tel:+{{ $digits2 }}">{{ \App\Support\Phone::format($client->phone2) }}</a>@else<span class="text-sm text-gray-500">—</span>@endif
         </div>
     </div>
 
     <div style="{{ $row }}">
         <x-filament::icon icon="heroicon-o-chat-bubble-left-right" style="{{ $ico }}" />
         <div><span style="{{ $label }}">Viber</span>
-            @if ($digitsViber !== '')<a class="text-sm text-primary-600 hover:underline" href="viber://chat?number=%2B{{ $digitsViber }}">{{ $client->viber }}</a>@elseif (filled($client->viber))<span class="text-sm text-gray-950 dark:text-white">{{ $client->viber }}</span>@else<span class="text-sm text-gray-500">—</span>@endif
+            @if ($digitsViber !== '')<a class="text-sm text-primary-600 hover:underline" href="viber://chat?number=%2B{{ $digitsViber }}">{{ \App\Support\Phone::format($client->viber) }}</a>@elseif (filled($client->viber))<span class="text-sm text-gray-950 dark:text-white">{{ \App\Support\Phone::format($client->viber) }}</span>@else<span class="text-sm text-gray-500">—</span>@endif
         </div>
     </div>
 

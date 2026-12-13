@@ -72,10 +72,7 @@ class UserResource extends Resource
                 ->unique(ignoreRecord: true)
                 ->maxLength(255),
 
-            TextInput::make('phone')
-                ->label('Телефон')
-                ->tel()
-                ->maxLength(20),
+            \App\Support\Phone::field('phone', 'Телефон'),
 
             // Only shown when creating a brand-new user. Existing (including
             // synced) users keep their current password; changing it is a
@@ -161,6 +158,7 @@ class UserResource extends Resource
 
                 TextColumn::make('phone')
                     ->label('Телефон')
+                    ->formatStateUsing(fn ($state): string => \App\Support\Phone::format($state))
                     ->toggleable(),
 
                 TextColumn::make('roles.name')

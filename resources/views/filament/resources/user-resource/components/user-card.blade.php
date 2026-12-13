@@ -3,7 +3,7 @@
     $user = $getRecord();
     $initials = mb_strtoupper(mb_substr(trim((string) ($user->last_name ?: $user->name)), 0, 1).mb_substr(trim((string) ($user->last_name ? $user->name : $user->middle_name)), 0, 1));
     $fullName = trim(implode(' ', array_filter([$user->last_name, $user->name, $user->middle_name])));
-    $digits = preg_replace('/\D/', '', (string) $user->phone);
+    $digits = \App\Support\Phone::digits($user->phone);
     $digits2 = preg_replace('/\D/', '', (string) $user->additional_phone);
     $roles = $user->roles->pluck('name');
     $canEdit = \App\Filament\Resources\UserResource::canEdit($user);
@@ -38,14 +38,14 @@
     <div style="{{ $row }}">
         <x-filament::icon icon="heroicon-o-phone" style="{{ $ico }}" />
         <div><span style="{{ $label }}">Телефон</span>
-            @if ($digits !== '')<a class="text-sm font-medium text-primary-600 hover:underline" href="tel:+{{ $digits }}">{{ $user->phone }}</a>@else<span class="text-sm text-gray-500">—</span>@endif
+            @if ($digits !== '')<a class="text-sm font-medium text-primary-600 hover:underline" href="tel:+{{ $digits }}">{{ \App\Support\Phone::format($user->phone) }}</a>@else<span class="text-sm text-gray-500">—</span>@endif
         </div>
     </div>
 
     <div style="{{ $row }}">
         <x-filament::icon icon="heroicon-o-device-phone-mobile" style="{{ $ico }}" />
         <div><span style="{{ $label }}">Додатковий телефон</span>
-            @if ($digits2 !== '')<a class="text-sm text-primary-600 hover:underline" href="tel:+{{ $digits2 }}">{{ $user->additional_phone }}</a>@else<span class="text-sm text-gray-500">—</span>@endif
+            @if ($digits2 !== '')<a class="text-sm text-primary-600 hover:underline" href="tel:+{{ $digits2 }}">{{ \App\Support\Phone::format($user->additional_phone) }}</a>@else<span class="text-sm text-gray-500">—</span>@endif
         </div>
     </div>
 

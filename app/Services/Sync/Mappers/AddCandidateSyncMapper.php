@@ -49,7 +49,7 @@ class AddCandidateSyncMapper extends AbstractSyncMapper
     {
         return [
             ['old' => 'id (+1 000 000)', 'new' => 'legacy_id', 'note' => 'зміщено, щоб не конфліктувати з id з таблиці candidates — див. CandidatesSyncMapper'],
-            ['old' => 'tel_number', 'new' => 'phone', 'note' => 'копіюється як є'],
+            ['old' => 'tel_number', 'new' => 'phone', 'note' => 'приводиться до 380XXXXXXXXX (Phone::normalize)'],
             ['old' => 'name_candidate', 'new' => 'last_name', 'note' => 'ПІБ тут одним полем у старій системі — не розбиваємо, кладемо все в "Прізвище"'],
             ['old' => 'position_candidate', 'new' => 'vacancy_applications.vacancy_id', 'note' => 'installer→Монтажник, assistant→Помічник'],
             ['old' => 'comment_why / comment_why_not', 'new' => 'vacancy_applications.comment', 'note' => "об'єднується в один коментар"],
@@ -70,7 +70,7 @@ class AddCandidateSyncMapper extends AbstractSyncMapper
     protected function transformRow(array $oldRow): array
     {
         return [
-            'phone' => $oldRow['tel_number'] ?? '',
+            'phone' => \App\Support\Phone::normalize($oldRow['tel_number'] ?? '') ?? '',
             'last_name' => $oldRow['name_candidate'] ?? null,
             'first_name' => null,
             'middle_name' => null,

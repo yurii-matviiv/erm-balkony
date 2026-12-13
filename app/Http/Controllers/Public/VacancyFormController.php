@@ -81,13 +81,18 @@ class VacancyFormController extends Controller
 
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:255'],
-            'phone' => ['required', 'string', 'max:30'],
+            'phone' => ['required', 'string', 'max:30', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! preg_match('/^380\d{9}$/', (string) \App\Support\Phone::normalize($value))) {
+                    $fail('Введіть номер у форматі 0XX XXX XX XX або +380XXXXXXXXX.');
+                }
+            }],
             'skills' => ['array'],
             'skills.*' => ['string', Rule::in(array_keys(VacancyApplication::skillOptions()))],
             'skills_other' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $phone = trim($data['phone']);
+        // Єдиний формат телефону (App\Support\Phone): у базі завжди 380XXXXXXXXX, тож «+380…» і «0…» — це один кандидат.
+        $phone = \App\Support\Phone::normalize($data['phone']);
 
         // Same "search existing contact by phone, otherwise create" rule as
         // the admin panel's Candidate select — see VacancyApplicationResource.

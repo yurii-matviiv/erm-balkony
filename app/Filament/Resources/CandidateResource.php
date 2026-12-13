@@ -53,11 +53,7 @@ class CandidateResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('phone')
-                ->label('Телефон')
-                ->tel()
-                ->required()
-                ->maxLength(30),
+            \App\Support\Phone::field('phone', 'Телефон')->required(),
 
             TextInput::make('last_name')
                 ->label('Прізвище')
@@ -88,7 +84,8 @@ class CandidateResource extends Resource
 
                 TextColumn::make('phone')
                     ->label('Телефон')
-                    ->searchable(),
+                    ->formatStateUsing(fn ($state): string => \App\Support\Phone::format($state))
+                    ->searchable(query: fn ($query, string $search) => \App\Support\Phone::applySearch($query, 'phone', $search)),
 
                 TextColumn::make('email')
                     ->label('Email')
