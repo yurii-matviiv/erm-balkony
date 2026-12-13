@@ -19,8 +19,7 @@ use Filament\Pages\Page;
  * Chip colors are deterministic per installer_id (same palette in PHP +
  * JS), so the same person always gets the same color across page loads.
  *
- * Role filter: Менеджер sees only own orders (manager_id = current user).
- * All other roles see the full schedule.
+ * Усі ролі бачать повний графік монтажів, як у старій CRM (рішення 13.12.2026).
  */
 class MontageCalendar extends Page
 {
@@ -33,4 +32,22 @@ class MontageCalendar extends Page
     protected static \BackedEnum|string|null $navigationIcon  = 'heroicon-o-calendar-days';
     protected static \UnitEnum|string|null $navigationGroup = 'Замовлення';
     protected static ?int    $navigationSort  = 10;
+
+    /**
+     * Активні монтажники для фільтра-списку з галочками (ті, хто хоч раз був монтажником
+     * у замовленні, як і в картці монтажника). Неактивні сюди не потрапляють.
+     *
+     * @return array<int, array{id:int,name:string}>
+     */
+    public function getInstallerOptions(): array
+    {
+        return \App\Models\User::query()
+            ->where('is_active', true)
+            ->whereHas('installerOrders')
+            ->get(['id', 'name'])
+            ->map(fn ($u) => ['id' => (int) $u->id, 'name' => trim((string) $u->name)])
+            ->sortBy(fn ($u) => mb_strtolower($u['name']))
+            ->values()
+            ->all();
+    }
 }

@@ -22,7 +22,26 @@
              stroke-width="2" class="mc-btn-icon"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         По монтажниках
     </button>
+
+    {{-- Фільтр за монтажниками: список з галочками, перший пункт — «Зняти виділення» / «Відмітити всі» --}}
+    <div class="mc-filter" id="mc-filter">
+        <button type="button" id="mc-filter-btn" class="mc-toggle-btn" onclick="toggleInstallerMenu(event)">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" class="mc-btn-icon"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
+            <span id="mc-filter-label">Монтажники</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2.5" class="mc-btn-icon"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="mc-filter-menu" id="mc-filter-menu">
+            <button type="button" id="mc-filter-all" class="mc-filter-all" onclick="toggleAllInstallers()"></button>
+            <div class="mc-filter-list" id="mc-filter-list"></div>
+        </div>
+    </div>
 </div>
+
+<script>
+window.MONTAGE_INSTALLERS = @json($this->getInstallerOptions());
+</script>
 
 {{-- ───────────────────────────────────────────────────────────────────────
      CALENDAR — wire:ignore prevents Livewire morphing the FullCalendar DOM
@@ -280,6 +299,32 @@
     .mc-info-grid { grid-template-columns: 1fr; }
     #fc-tooltip { display: none !important; } /* no hover on mobile */
 }
+
+/* ── Фільтр монтажників ──────────────────────────────────────────────── */
+.mc-filter { position: relative; }
+.mc-filter-menu {
+    display: none; position: absolute; z-index: 40; top: calc(100% + 6px); left: 0;
+    min-width: 280px; max-height: 420px; overflow-y: auto;
+    background: #fff; border: 1.5px solid #d1d5db; border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 6px;
+}
+.mc-filter-menu.open { display: block; }
+.dark .mc-filter-menu { background: #1e293b; border-color: #334155; }
+.mc-filter-all {
+    width: 100%; text-align: left; padding: 8px 10px; border-radius: 8px; font-size: 13px;
+    font-weight: 600; cursor: pointer; border: none; background: #fef3c7; color: #92400e;
+    margin-bottom: 4px;
+}
+.mc-filter-all:hover { background: #fde68a; }
+.dark .mc-filter-all { background: #422006; color: #fcd34d; }
+.mc-filter-item {
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px;
+    font-size: 13px; cursor: pointer; color: #374151;
+}
+.mc-filter-item:hover { background: #f3f4f6; }
+.dark .mc-filter-item { color: #cbd5e1; }
+.dark .mc-filter-item:hover { background: #263347; }
+.mc-filter-item input { width: 16px; height: 16px; accent-color: #f59e0b; cursor: pointer; }
 </style>
 
 {{-- ═══════════════════════════════════════════════════════════════════════
@@ -290,6 +335,83 @@ let calendar  = null;
 let allEvents = [];
 let viewMode  = localStorage.getItem('montageViewMode') || 'address';
 
+/* ── Фільтр монтажників (запам'ятовуємо лише ЗНЯТІ галочки, тому нові монтажники за замовчуванням відмічені) ── */
+const INSTALLERS = window.MONTAGE_INSTALLERS || [];
+let uncheckedInstallers = new Set();
+try { uncheckedInstallers = new Set(JSON.parse(localStorage.getItem('montageUncheckedInstallers') || '[]').map(Number)); } catch (e) {}
+
+function saveInstallerFilter() {
+    try { localStorage.setItem('montageUncheckedInstallers', JSON.stringify([...uncheckedInstallers])); } catch (e) {}
+}
+
+function allInstallersChecked() {
+    return INSTALLERS.every(i => !uncheckedInstallers.has(i.id));
+}
+
+/* Подія видима, якщо її монтажник відмічений. Подій без монтажника або з неактивним монтажником
+   (їх немає в списку) не ховаємо, поки відмічені всі; після ручного зняття галочок вони зникають. */
+function isEventVisible(e) {
+    const id = e.extendedProps && e.extendedProps.installerId ? Number(e.extendedProps.installerId) : 0;
+    if (INSTALLERS.some(i => i.id === id)) return !uncheckedInstallers.has(id);
+    return uncheckedInstallers.size === 0;
+}
+
+function renderInstallerFilter() {
+    const list = document.getElementById('mc-filter-list');
+    if (!list) return;
+    list.innerHTML = '';
+    INSTALLERS.forEach(i => {
+        const label = document.createElement('label');
+        label.className = 'mc-filter-item';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !uncheckedInstallers.has(i.id);
+        cb.addEventListener('change', () => {
+            if (cb.checked) uncheckedInstallers.delete(i.id); else uncheckedInstallers.add(i.id);
+            onInstallerFilterChanged();
+        });
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(i.name));
+        list.appendChild(label);
+    });
+    updateInstallerFilterUi();
+}
+
+function updateInstallerFilterUi() {
+    const total = INSTALLERS.length;
+    const checked = INSTALLERS.filter(i => !uncheckedInstallers.has(i.id)).length;
+    const allBtn = document.getElementById('mc-filter-all');
+    if (allBtn) allBtn.textContent = checked === total ? 'Зняти виділення' : 'Відмітити всі';
+    const lbl = document.getElementById('mc-filter-label');
+    if (lbl) lbl.textContent = checked === total ? 'Монтажники: всі' : `Монтажники: ${checked} з ${total}`;
+}
+
+function onInstallerFilterChanged() {
+    saveInstallerFilter();
+    updateInstallerFilterUi();
+    if (calendar) calendar.refetchEvents();
+}
+
+function toggleAllInstallers() {
+    if (allInstallersChecked()) {
+        INSTALLERS.forEach(i => uncheckedInstallers.add(i.id));
+    } else {
+        uncheckedInstallers.clear();
+    }
+    renderInstallerFilter();
+    onInstallerFilterChanged();
+}
+
+function toggleInstallerMenu(ev) {
+    ev.stopPropagation();
+    document.getElementById('mc-filter-menu')?.classList.toggle('open');
+}
+
+document.addEventListener('click', e => {
+    const f = document.getElementById('mc-filter');
+    if (f && !f.contains(e.target)) document.getElementById('mc-filter-menu')?.classList.remove('open');
+});
+
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 function getTitle(props) {
     return viewMode === 'address'
@@ -298,7 +420,7 @@ function getTitle(props) {
 }
 
 function applyViewMode(events) {
-    return events.map(e => ({ ...e, title: getTitle(e.extendedProps) }));
+    return events.filter(isEventVisible).map(e => ({ ...e, title: getTitle(e.extendedProps) }));
 }
 
 function updateToggleButtons() {
@@ -384,6 +506,7 @@ function initCalendar() {
     if (calendar) { calendar.destroy(); calendar = null; }
 
     updateToggleButtons();
+    renderInstallerFilter();
 
     const csrfToken = document.querySelector('meta[name=csrf-token]')?.content ?? '';
 

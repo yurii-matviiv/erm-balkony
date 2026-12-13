@@ -88,7 +88,7 @@ Route::middleware(['web', 'auth'])->group(function () {
 
 // ── Montage calendar events API ───────────────────────────────────────────
 // Returns orders with montage_date as FullCalendar-compatible JSON events.
-// Менеджер sees only their own orders; all other roles see everyone's.
+// Усі ролі бачать повний графік (як у старій CRM).
 // Path is deliberately OUTSIDE any panel prefix (/admin, /manager): the calendar
 // page now lives in both panels and fetches this one URL.
 Route::get('/internal/montage-events', function () {
@@ -114,10 +114,7 @@ Route::get('/internal/montage-events', function () {
         ->whereNotNull('montage_date')
         ->where('status', '!=', 'cancelled');
 
-    // Role-based filter: Менеджер sees only own orders
-    if ($role === 'Менеджер') {
-        $query->where('manager_id', $user->id);
-    }
+    // Як у старій CRM: графік монтажів показує всі замовлення всім ролям (рішення користувача 13.12.2026).
 
     if ($start) {
         $query->where('montage_date', '>=', substr($start, 0, 10));
