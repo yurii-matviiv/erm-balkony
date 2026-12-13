@@ -6,7 +6,9 @@ use App\Filament\Resources\SupplierResource;
 use App\Models\Supplier;
 use App\Services\Sync\LegacySupplierBridge;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Grid;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Support\Facades\Validator;
@@ -150,17 +152,26 @@ class ViewSupplier extends ViewRecord
         ];
     }
 
-    /** «Додати контакт»: питаємо лише ім'я, решту людина заповнить у картці. */
+    /** «Додати контакт»: одразу повна форма контактної особи (усі поля, як у картці). */
     public function addContactAction(): Action
     {
         return Action::make('addContact')
             ->label('Додати контакт')
-            ->modalWidth('md')
+            ->modalHeading('Новий контакт')
+            ->modalWidth('2xl')
+            ->modalSubmitActionLabel('Додати')
             ->schema([
-                TextInput::make('name')->label("Ім'я")->required()->maxLength(255),
+                Grid::make(2)->schema([
+                    TextInput::make('name')->label("Ім'я")->prefixIcon('heroicon-o-user')->required()->maxLength(255),
+                    TextInput::make('position')->label('Посада')->prefixIcon('heroicon-o-briefcase')->maxLength(255),
+                    TextInput::make('phone')->label('Телефон')->prefixIcon('heroicon-o-phone')->tel()->maxLength(30),
+                    TextInput::make('email')->label('Електронна пошта')->prefixIcon('heroicon-o-envelope')->email()->maxLength(255),
+                    TextInput::make('viber')->label('Viber')->prefixIcon('heroicon-o-chat-bubble-left-right')->maxLength(30),
+                    Textarea::make('comment')->label('Коментар')->rows(2)->maxLength(5000)->columnSpanFull(),
+                ]),
             ])
             ->action(function (array $data): void {
-                $this->getRecord()->contacts()->create(['name' => $data['name']]);
+                $this->getRecord()->contacts()->create($data);
             });
     }
 
@@ -177,16 +188,26 @@ class ViewSupplier extends ViewRecord
             });
     }
 
+    /** «Додати платіжний профіль»: повна форма реквізитів платника. */
     public function addPaymentProfileAction(): Action
     {
         return Action::make('addPaymentProfile')
             ->label('Додати платіжний профіль')
-            ->modalWidth('md')
+            ->modalHeading('Новий платіжний профіль')
+            ->modalWidth('2xl')
+            ->modalSubmitActionLabel('Додати')
             ->schema([
-                TextInput::make('payer_name')->label('Платник (ФОП/юр. особа)')->required()->maxLength(255),
+                Grid::make(2)->schema([
+                    TextInput::make('payer_name')->label('Платник (ФОП/юр. особа)')->prefixIcon('heroicon-o-building-library')->required()->maxLength(255),
+                    TextInput::make('tax_id')->label('ЄДРПОУ/ІПН')->prefixIcon('heroicon-o-identification')->maxLength(50),
+                    TextInput::make('bank_name')->label('Банк')->prefixIcon('heroicon-o-banknotes')->maxLength(255),
+                    TextInput::make('iban')->label('IBAN')->prefixIcon('heroicon-o-credit-card')->maxLength(34),
+                    TextInput::make('mfo')->label('МФО')->prefixIcon('heroicon-o-hashtag')->maxLength(10),
+                    Textarea::make('comment')->label('Коментар')->rows(2)->maxLength(5000)->columnSpanFull(),
+                ]),
             ])
             ->action(function (array $data): void {
-                $this->getRecord()->paymentProfiles()->create(['payer_name' => $data['payer_name']]);
+                $this->getRecord()->paymentProfiles()->create($data);
             });
     }
 
