@@ -184,7 +184,10 @@ class SupplierResource extends Resource
                     ->falseIcon('heroicon-o-minus-circle')
                     ->falseColor('gray')
                     ->tooltip(fn (Supplier $record): string => $record->is_active ? 'Працюємо з ним' : 'Не працюємо (дослідження)')
-                    ->sortable(),
+                    ->sortable()
+                    // На вкладці «Активні» всі активні — стовпець зайвий. Показуємо його на «Усі» і коли йде пошук
+                    // (пошук там шукає по всіх, тож треба відрізняти).
+                    ->visible(fn ($livewire): bool => ($livewire->activeTab ?? null) !== 'active' || filled($livewire->tableSearch ?? null)),
 
                 TextColumn::make('name')
                     ->label('Назва')
@@ -220,6 +223,8 @@ class SupplierResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ])
+            ->paginated([10, 25, 50, 100])
+            ->defaultPaginationPageOption(50)
             ->defaultSort('name');
     }
 
