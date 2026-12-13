@@ -27,6 +27,8 @@
     'linkTitle' => null,
     'editable' => true,
     'placeholder' => '—',
+    // Номер, який кнопка «Скопіювати основний номер» підставить, коли поле порожнє (Viber/Telegram).
+    'copyFrom' => null,
 ])
 
 @once
@@ -45,6 +47,8 @@
         .dark .ie-view.is-editable:hover { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .15); }
         .ie-input { background: #fff; color: var(--gray-950); border-color: var(--primary-500); box-shadow: 0 0 0 1px var(--primary-500); outline: 0; resize: none; overflow: hidden; }
         .dark .ie-input { background: var(--gray-900); color: #fff; }
+        .ie-copy { position: absolute; right: 8px; top: 20px; height: 38px; display: flex; align-items: center; padding: 0 6px; font-size: 12px; color: var(--primary-600); background: transparent; border: 0; cursor: pointer; }
+        .ie-copy:hover { text-decoration: underline; }
         .ie-side { position: absolute; right: 8px; top: 20px; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; }
         .ie-side a { display: flex; color: var(--primary-600); }
         .ie-side a:hover { color: var(--primary-800); }
@@ -59,6 +63,7 @@
 
     <div class="ie-wrap"
          x-on:click.outside="commit()"
+         data-copy="{{ $copyFrom }}"
          x-data="{
             editing: false,
             saved: false,
@@ -78,6 +83,7 @@
                 el.style.height = Math.max(38, el.scrollHeight + 2) + 'px';
             },
             cancel() { this.value = this.orig; this.editing = false; },
+            copyPrimary() { this.value = this.$root.dataset.copy || ''; this.editing = true; this.commit(); },
             async commit() {
                 if (! this.editing) return;
                 this.editing = false;
@@ -120,6 +126,11 @@
                    x-on:blur="commit()"
                    x-on:keydown.enter.prevent="$refs.input.blur()"
                    x-on:keydown.escape.prevent="cancel()">
+        @endif
+
+        @if ($editable && filled($copyFrom))
+            {{-- Поле порожнє: або вписати вручну (клік по полю), або підставити основний номер однією кнопкою. --}}
+            <button type="button" class="ie-copy" x-show="value === '' && ! editing" x-cloak x-on:click.stop="copyPrimary()">Скопіювати основний номер</button>
         @endif
 
         <div class="ie-side">

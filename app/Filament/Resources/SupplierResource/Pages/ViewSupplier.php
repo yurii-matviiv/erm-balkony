@@ -44,8 +44,10 @@ class ViewSupplier extends ViewRecord
                 'name' => ['required', 'string', 'max:255'],
                 'position' => ['nullable', 'string', 'max:255'],
                 'phone' => ['nullable', 'string', 'max:30'],
+                'phone2' => ['nullable', 'string', 'max:30', self::PHONE_RULE],
                 'email' => ['nullable', 'email', 'max:255'],
-                'viber' => ['nullable', 'string', 'max:30'],
+                'viber' => ['nullable', 'string', 'max:30', self::PHONE_RULE],
+                'telegram' => ['nullable', 'string', 'max:50'],
                 'comment' => ['nullable', 'string', 'max:5000'],
             ],
             'profile' => [
@@ -59,9 +61,12 @@ class ViewSupplier extends ViewRecord
         ];
     }
 
+    /** Номер телефону: цифри, плюс, пробіли, дужки, дефіс, крапка (6–30 символів). */
+    private const PHONE_RULE = 'regex:/^\+?[\d\s\-().]{6,30}$/';
+
     private const LABELS = [
         'name' => 'Назва / Ім\'я', 'notes' => 'Нотатки', 'website' => 'Сайт', 'request_form_url' => 'Форма запиту', 'position' => 'Посада', 'phone' => 'Телефон',
-        'email' => 'Електронна пошта', 'viber' => 'Viber', 'comment' => 'Коментар', 'payer_name' => 'Платник',
+        'email' => 'Електронна пошта', 'phone2' => 'Додатковий телефон', 'viber' => 'Viber', 'telegram' => 'Telegram', 'comment' => 'Коментар', 'payer_name' => 'Платник',
         'tax_id' => 'ЄДРПОУ/ІПН', 'bank_name' => 'Банк', 'iban' => 'IBAN', 'mfo' => 'МФО',
     ];
 
@@ -164,14 +169,30 @@ class ViewSupplier extends ViewRecord
                 Grid::make(2)->schema([
                     TextInput::make('name')->label("Ім'я")->prefixIcon('heroicon-o-user')->required()->maxLength(255),
                     TextInput::make('position')->label('Посада')->prefixIcon('heroicon-o-briefcase')->maxLength(255),
-                    TextInput::make('phone')->label('Телефон')->prefixIcon('heroicon-o-phone')->tel()->maxLength(30),
-                    TextInput::make('email')->label('Електронна пошта')->prefixIcon('heroicon-o-envelope')->email()->maxLength(255),
-                    TextInput::make('viber')->label('Viber')->prefixIcon('heroicon-o-chat-bubble-left-right')->maxLength(30),
+                    TextInput::make('phone')->label('Основний телефон')->prefixIcon('heroicon-o-phone')->tel()->maxLength(30),
+                    TextInput::make('phone2')->label('Додатковий телефон')->prefixIcon('heroicon-o-device-phone-mobile')->tel()->maxLength(30)->regex('/^\+?[\d\s\-().]{6,30}$/'),
+                    TextInput::make('email')->label('Електронна пошта')->prefixIcon('heroicon-o-envelope')->email()->maxLength(255)->columnSpanFull(),
+                    TextInput::make('viber')->label('Viber (номер телефону)')->prefixIcon('heroicon-o-chat-bubble-left-right')->tel()->maxLength(30)
+                        ->regex('/^\+?[\d\s\-().]{6,30}$/')
+                        ->suffixAction(self::copyPhoneAction('viber')),
+                    TextInput::make('telegram')->label('Telegram (номер або @нік)')->prefixIcon('heroicon-o-at-symbol')->maxLength(50)
+                        ->suffixAction(self::copyPhoneAction('telegram')),
                     Textarea::make('comment')->label('Коментар')->rows(2)->maxLength(5000)->columnSpanFull(),
                 ]),
             ])
             ->action(function (array $data): void {
                 $this->getRecord()->contacts()->create($data);
+            });
+    }
+
+    /** Кнопка в полі форми: підставляє основний телефон у Viber/Telegram. */
+    private static function copyPhoneAction(string $field): Action
+    {
+        return Action::make('copyPhoneTo'.$field)
+            ->icon('heroicon-o-clipboard-document')
+            ->tooltip('Скопіювати основний номер')
+            ->action(function (\Filament\Schemas\Components\Utilities\Get $get, \Filament\Schemas\Components\Utilities\Set $set) use ($field): void {
+                $set($field, $get('phone'));
             });
     }
 

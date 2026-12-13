@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A single contact person at a supplier. Always edited inline through the
  * parent Supplier's form (Filament Repeater), never as a standalone screen.
  */
-#[Fillable(['supplier_id', 'name', 'position', 'phone', 'email', 'viber', 'comment'])]
+#[Fillable(['supplier_id', 'name', 'position', 'phone', 'phone2', 'email', 'viber', 'telegram', 'comment'])]
 class SupplierContact extends Model
 {
     public function supplier(): BelongsTo
