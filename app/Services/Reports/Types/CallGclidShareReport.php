@@ -9,9 +9,9 @@ use App\Services\Conversions\CallTrackingClient;
 use App\Services\Conversions\CallTrackingMatcher;
 use App\Services\Reports\ReportType;
 use Carbon\CarbonImmutable;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -25,9 +25,6 @@ class CallGclidShareReport implements ReportType
 
     private const BASE_URL = 'https://api.binotel.com/api/4.0';
 
-    /** Кваліфіковані дзвінки-ліди: усі статуси, крім цих (як у правилі відправки Google). */
-    private const NOT_QUALIFIED = ['not_targeted', 'another_city', 'reklamatsiya', 'reklamatsiya_amtech', 'canceled', 'propushcheno', 'new'];
-
     public function __construct(private CallTrackingClient $callTracking) {}
 
     public function label(): string
@@ -38,8 +35,8 @@ class CallGclidShareReport implements ReportType
     public function optionFields(): array
     {
         return [
-            TextInput::make('options.base_gclid')->label('База: % абонентів з gclid')->numeric()->default(32),
-            TextInput::make('options.base_sent')->label('База: % кваліфікованих, переданих з gclid')->numeric()->default(29),
+            TextInput::make('options.base_gclid')->label('База: % абонентів з gclid (15.11–14.12.2026)')->numeric()->default(32),
+            DatePicker::make('options.change_date')->label('День змін (з нього рахується «З дня змін»)'),
         ];
     }
 
@@ -47,10 +44,12 @@ class CallGclidShareReport implements ReportType
     {
         $now = $now->setTimezone(self::TZ);
         $today = $now->startOfDay();
-        $week = $today->subDays(6);
+        $changeRaw = $report->option('change_date');
+        $change = $changeRaw ? CarbonImmutable::parse((string) $changeRaw, self::TZ)->startOfDay() : null;
+        $from = $change && $change->lt($today) ? $change : $today;
 
-        $incoming = $this->incoming($week, $now);
-        $ct = $this->callTracking->calls($week, $now);
+        $incoming = $this->incoming($from, $now);
+        $ct = $this->callTracking->calls($from, $now);
 
         // Тестові візити (utm_source=test) не рахуються ні в базі, ні в gclid.
         $test = [];
@@ -63,16 +62,16 @@ class CallGclidShareReport implements ReportType
             }
         }
 
-        $count = function (CarbonImmutable $from) use ($incoming, $gclid, $test): array {
+        $count = function (CarbonImmutable $since) use ($incoming, $gclid, $test): array {
             $all = [];
+            $with = 0;
             foreach ($incoming as $phone => $times) {
-                if (! isset($test[$phone]) && max($times) >= $from->timestamp) {
+                if (! isset($test[$phone]) && max($times) >= $since->timestamp) {
                     $all[$phone] = true;
                 }
             }
-            $with = 0;
             foreach ($gclid as $phone => $times) {
-                if (! isset($test[$phone]) && max($times) >= $from->timestamp) {
+                if (! isset($test[$phone]) && max($times) >= $since->timestamp) {
                     $with++;
                     $all[$phone] = true;
                 }
@@ -81,32 +80,21 @@ class CallGclidShareReport implements ReportType
             return [count($all), $with];
         };
 
+        $base = (float) $report->option('base_gclid', 32);
         [$dayAll, $dayG] = $count($today);
-        [$weekAll, $weekG] = $count($week);
-
-        // Кваліфіковані: 7 повних днів до вчора включно (статуси менеджери ставлять із запізненням).
-        $qFrom = $today->subDays(7);
-        $row = DB::table('leads as l')
-            ->leftJoin('lead_marketing_data as m', 'm.lead_id', '=', 'l.id')
-            ->where('l.source', 'call')
-            ->where('l.created_at', '>=', $qFrom->toDateTimeString())
-            ->where('l.created_at', '<', $today->toDateTimeString())
-            ->whereNotIn('l.legacy_status', self::NOT_QUALIFIED)
-            ->whereRaw("COALESCE(m.utm_source, '') <> 'test'")
-            ->selectRaw("COUNT(DISTINCT l.id) AS q, COUNT(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM conversion_outbox o WHERE o.lead_id = l.id AND o.kind = 'qualified' AND o.status IN ('sent','confirmed') AND o.click_id_type = 'gclid') THEN l.id END) AS s")
-            ->first();
-
-        $baseG = (float) $report->option('base_gclid', 32);
-        $baseS = (float) $report->option('base_sent', 29);
 
         $lines = [
-            '<b>Дзвінки з реклами, '.$today->format('d.m').'</b> (до '.$now->format('H:i').' Київ)',
-            '',
-            '• Усього дзвінків сьогодні (унікальні, Binotel): '.$dayAll,
-            '• З рекламним ідентифікатором (gclid) сьогодні: '.$dayG.' = '.$this->pct($dayG, $dayAll, $baseG),
-            '• За 7 днів: '.$weekAll.' дзвінків, з gclid '.$weekG.' = '.$this->pct($weekG, $weekAll, $baseG),
-            '• Кваліфіковані передані в Google з gclid, '.$qFrom->format('d.m').'–'.$today->subDay()->format('d.m').': '.(int) $row->s.' з '.(int) $row->q.' = '.$this->pct((int) $row->s, (int) $row->q, $baseS),
+            '<b>Звіт: фіксація рекламних дзвінків — '.$today->format('d.m').'</b>',
+            '• Дзвінків сьогодні (унікальні, Binotel): '.$dayAll,
+            '• З них з реклами (gclid): '.$dayG.' = '.$this->pct($dayG, $dayAll, $base),
         ];
+
+        if ($change && $change->lte($today)) {
+            [$sAll, $sG] = $count($change);
+            $lines[] = '• З дня змін (з '.$change->format('d.m').'): '.$this->pct($sG, $sAll, $base);
+        } else {
+            $lines[] = '• З дня змін: зміни ще не внесено';
+        }
 
         return ['text' => implode("\n", $lines), 'keyboard' => []];
     }
@@ -114,12 +102,12 @@ class CallGclidShareReport implements ReportType
     private function pct(int $part, int $total, float $base): string
     {
         if ($total === 0) {
-            return '— (було '.rtrim(rtrim(number_format($base, 1, '.', ''), '0'), '.').'%)';
+            return '— (база '.rtrim(rtrim(number_format($base, 1, '.', ''), '0'), '.').'%)';
         }
         $p = round($part / $total * 100);
         $d = (int) round($p - $base);
 
-        return $p.'% (було '.rtrim(rtrim(number_format($base, 1, '.', ''), '0'), '.').'%, '.($d >= 0 ? '+' : '').$d.')';
+        return $p.'% (база '.rtrim(rtrim(number_format($base, 1, '.', ''), '0'), '.').'%, '.($d >= 0 ? '+' : '').$d.')';
     }
 
     /**
