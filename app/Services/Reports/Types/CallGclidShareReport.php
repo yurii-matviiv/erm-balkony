@@ -93,7 +93,9 @@ class CallGclidShareReport implements ReportType
             [$sAll, $sG] = $count($change);
             $lines[] = '• З дня змін (з '.$change->format('d.m').'): '.$this->pct($sG, $sAll, $base);
         } else {
-            $lines[] = '• З дня змін: зміни ще не внесено';
+            $lines[] = $change
+                ? '• З дня змін: рахуємо з '.$change->format('d.m').' (перший повний день після змін)'
+                : '• З дня змін: зміни ще не внесено';
         }
 
         return ['text' => implode("\n", $lines), 'keyboard' => []];
