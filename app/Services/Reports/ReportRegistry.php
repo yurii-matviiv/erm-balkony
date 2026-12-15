@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Services\Reports\Types\CallGclidShareReport;
 use App\Services\Reports\Types\ConversionsReport;
 use App\Services\Reports\Types\ManagerConversionReport;
 use App\Services\Reports\Types\ManagerNewLeadsReport;
@@ -15,6 +16,7 @@ class ReportRegistry
         'manager_conversion' => ManagerConversionReport::class,
         'manager_new_leads' => ManagerNewLeadsReport::class,
         'missed_calls' => MissedCallsReport::class,
+        'call_gclid_share' => CallGclidShareReport::class,
     ];
 
     public static function make(string $type): ?ReportType
