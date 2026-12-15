@@ -3,6 +3,7 @@
 > Частина документації ERM. Індекс і навігація: [CLAUDE.md](../../CLAUDE.md). Читай цей файл, лише якщо задача стосується теми вище.
 
 ## Чекліст деплою (почни з цього; решта файлу — довідка)
+0. **Перед `git push hosting main` (він одразу деплоїть) написати Flyn «Зараз вношу зміну на хостинг: <що саме>» і чекати прямого «так»** (рішення Flyn 15.12.2026).
 
 Деплой коду нової ERM = `git push hosting main` → GitHub Actions на сервері виконує `git pull` + `composer install` + `migrate --force` + `shield:generate` + `optimize:clear` + `filament:cache-components`. Дані з локальної бази НЕ їдуть (режим Б, `_docs-standard/DEPLOY-MODEL.md`).
 
