@@ -93,6 +93,42 @@ class MissedCallsService
         return $this->enrich($result);
     }
 
+    /**
+     * Сирі дзвінки за період для синхронізації: [вхідні, вихідні], масиви callID => дані.
+     * Період ділиться на шматки по 7 днів, між запитами пауза (Binotel: помилка 106 при частих запитах).
+     *
+     * @return array{0: array<string,array>, 1: array<string,array>}
+     */
+    public function rawCalls(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $incoming = [];
+        $outgoing = [];
+        $cursor = $from;
+        while ($cursor < $to) {
+            $chunkEnd = min($cursor->addDays(7), $to);
+            $payload = ['startTime' => $cursor->getTimestamp(), 'stopTime' => $chunkEnd->getTimestamp()];
+            $incoming += $this->api('stats/incoming-calls-for-period', $payload)['callDetails'] ?? [];
+            sleep(3);
+            $outgoing += $this->api('stats/outgoing-calls-for-period', $payload)['callDetails'] ?? [];
+            sleep(3);
+            $cursor = $chunkEnd;
+        }
+
+        return [$incoming, $outgoing];
+    }
+
+    /** Останні 9 цифр номера (публічна обгортка для синхронізації). */
+    public function phoneKey(string $number): string
+    {
+        return $this->key($number);
+    }
+
+    /** Клієнт за номером (публічна обгортка для синхронізації). */
+    public function clientByKey(string $key): ?Client
+    {
+        return $this->findClient($key);
+    }
+
     /** Додає мітки Binotel та дані CRM; прибирає дзвінки з ignore_labels. */
     private function enrich(array $items): array
     {

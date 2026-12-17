@@ -48,6 +48,17 @@ class AppServiceProvider extends ServiceProvider
             scopes: \App\Filament\Resources\LeadResource\Pages\ListLeads::class,
         );
 
+        // Вкладки-посилання між сторінками Telegram — одразу під заголовком сторінки (App\Support\TelegramTabs).
+        foreach (\App\Support\TelegramTabs::pages() as $telegramPage => $telegramTab) {
+            foreach ([$telegramPage, ...($telegramTab['also'] ?? [])] as $currentPage) {
+                FilamentView::registerRenderHook(
+                    PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
+                    fn (): string => view('filament.components.telegram-tabs', ['current' => $currentPage])->render(),
+                    scopes: $currentPage,
+                );
+            }
+        }
+
         FilamentView::registerRenderHook(
             PanelsRenderHook::STYLES_AFTER,
             fn (): string => view('filament.components.filled-badge-styles')->render()

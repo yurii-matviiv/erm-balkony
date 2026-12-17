@@ -37,6 +37,19 @@ Schedule::command('calls:missed-notify')
     ->runInBackground();
 
 /*
+ * Пропущені дзвінки для сторінки «Не прийняті»: кожні 5 хв за останні 2 дні, щодоби уночі за 30 днів
+ * (уточнює «передзвонили» у старих дзвінків). Лише читання з Binotel. docs/modules/missed-calls.md
+ */
+Schedule::command('calls:missed-sync --days=2')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->runInBackground();
+Schedule::command('calls:missed-sync --days=30')
+    ->dailyAt('03:40')
+    ->withoutOverlapping()
+    ->runInBackground();
+
+/*
  * Push reminders for managers (incl. «Заміри»). Exits in milliseconds when nothing is due.
  */
 Schedule::command('reminders:dispatch')

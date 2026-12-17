@@ -39,6 +39,9 @@ class TelegramReportResource extends Resource
 
     protected static string|\UnitEnum|null $navigationGroup = 'Налаштування';
 
+    // Відкривається зі сторінки «Telegram» (TelegramHub), у бічному меню окремого пункту немає.
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $navigationLabel = 'Звіти в Telegram';
 
     protected static ?string $modelLabel = 'звіт';

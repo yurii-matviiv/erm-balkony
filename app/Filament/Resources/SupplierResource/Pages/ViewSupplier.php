@@ -48,7 +48,7 @@ class ViewSupplier extends ViewRecord
                 'phone2' => ['nullable', 'string', 'max:30', self::PHONE_RULE],
                 'email' => ['nullable', 'email', 'max:255'],
                 'viber' => ['nullable', 'string', 'max:30', self::PHONE_RULE],
-                'telegram' => ['nullable', 'string', 'max:50'],
+                'telegram' => ['nullable', 'string', 'max:30', self::PHONE_RULE],
                 'comment' => ['nullable', 'string', 'max:5000'],
             ],
             'profile' => [
@@ -101,11 +101,6 @@ class ViewSupplier extends ViewRecord
         // Посилання без «https://» доповнюємо самі, щоб не змушувати його вводити.
         if ($value !== null && in_array($field, ['website', 'request_form_url'], true) && ! preg_match('~^https?://~i', $value)) {
             $value = 'https://'.$value;
-        }
-
-        // Telegram: номер перевіряємо за маскою, нік (@name) пропускаємо як є.
-        if ($field === 'telegram' && $value !== null && ! preg_match('/[^\d\s+().\-]/u', $value)) {
-            $rules[] = self::PHONE_RULE;
         }
 
         $validator = Validator::make(
@@ -191,7 +186,7 @@ class ViewSupplier extends ViewRecord
                     TextInput::make('email')->label('Електронна пошта')->prefixIcon('heroicon-o-envelope')->email()->maxLength(255)->columnSpanFull(),
                     Phone::field('viber', 'Viber (номер телефону)')->prefixIcon('heroicon-o-chat-bubble-left-right')
                         ->suffixAction(self::copyPhoneAction('viber')),
-                    TextInput::make('telegram')->label('Telegram (номер або @нік)')->prefixIcon('heroicon-o-at-symbol')->maxLength(50)
+                    Phone::field('telegram', 'Telegram (номер телефону)')->prefixIcon('heroicon-o-paper-airplane')
                         ->suffixAction(self::copyPhoneAction('telegram')),
                     Textarea::make('comment')->label('Коментар')->rows(2)->maxLength(5000)->columnSpanFull(),
                 ]),

@@ -23,5 +23,8 @@ return [
     // Базова адреса ERM для посилань у повідомленні (завжди бойова, навіть коли команда запущена локально).
     'erm_url' => rtrim((string) env('MISSED_CALLS_ERM_URL', 'https://erm.balkony-vikna.kyiv.ua'), '/'),
 
+    // Розмова вважається такою, що закрила пропущений дзвінок, лише якщо тривала не менше стільки секунд (сторінка «Не прийняті»).
+    'min_talk_seconds' => (int) env('MISSED_CALLS_MIN_TALK_SECONDS', 60),
+
     'timezone' => 'Europe/Kyiv',
 ];

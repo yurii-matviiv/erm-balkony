@@ -60,11 +60,16 @@ class BotActivity
     /**
      * Повідомлення з усіма посиланнями (кнопки і <a href> у тексті), загорнутими в облік натискань.
      *
-     * @param  array{text: string, keyboard?: array}  $message
+     * @param  array{text: string, keyboard?: array, no_tracking?: bool}  $message
      * @return array{text: string, keyboard: array}
      */
     public function track(array $message, User $user, ?string $source = null): array
     {
+        // Повідомлення без обліку натискань (ключ no_tracking, напр. підказки АІ-помічника): посилання лишаються прямими.
+        if ($message['no_tracking'] ?? false) {
+            return ['text' => $message['text'], 'keyboard' => $message['keyboard'] ?? []];
+        }
+
         $keyboard = array_map(fn (array $row) => array_map(
             fn (array $b) => isset($b['url']) ? ['url' => $this->trackedUrl($user, $b['url'], $source)] + $b : $b,
             $row,
