@@ -8,6 +8,9 @@ use App\Filament\Resources\LeadResource;
 use App\Filament\Resources\OrderResource;
 use App\Models\Lead;
 use App\Models\User;
+use App\Services\Ai\AiException;
+use App\Services\Ai\AiGateway;
+use App\Services\Ai\Capabilities\LeadBrief;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Forms\Components\DatePicker;
@@ -16,6 +19,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
@@ -25,6 +29,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\HtmlString;
 
 /**
  * The dedicated "переглянути/редагувати лід" page — per explicit request,
@@ -185,6 +190,40 @@ class EditLead extends EditRecord
         ];
     }
 
+    private function aiBriefAction(): Action
+    {
+        return Action::make('aiLeadBrief')
+            ->label('Підсумок AI')
+            ->color('gray')
+            ->icon('heroicon-o-sparkles')
+            ->visible(function (): bool {
+                $actor = auth()->user();
+
+                return config('ai.enabled') && $actor instanceof User
+                    && app(LeadBrief::class)->canRead($actor, $this->getRecord());
+            })
+            ->requiresConfirmation()
+            ->modalDescription('Claude отримає лише етап, статус та інші дозволені ознаки заявки. Контакти й нотатки не надсилаються. Саму заявку не буде змінено.')
+            ->action(function (): void {
+                $actor = auth()->user();
+                abort_unless($actor instanceof User, 403);
+                try {
+                    $result = app(AiGateway::class)->run('lead.brief', $actor, $this->getRecord())['data'];
+                } catch (AiException $e) {
+                    Notification::make()->title('AI не завершив запит')->body($e->getMessage())->warning()->send();
+
+                    return;
+                }
+
+                $text = $result['summary'];
+                if ($result['next_question'] !== null) {
+                    $text .= "\nУточнення: ".$result['next_question'];
+                }
+
+                Notification::make()->title('Підсумок AI')->body(new HtmlString(nl2br(e($text))))->persistent()->send();
+            });
+    }
+
     /**
      * Old CRM's "Прийняти заявку": an unassigned lead is taken by choosing yourself as its manager.
      * Rendered in the action bar (lead-status-bar view) — getHeader() replaces Filament's header, so a header action would never show.
@@ -307,6 +346,7 @@ class EditLead extends EditRecord
                 ]),
 
             Section::make('Заявка')
+                ->headerActions([$this->aiBriefAction()])
                 ->icon('heroicon-o-inbox-arrow-down')
                 ->compact()
                 ->extraAttributes(['class' => 'ig-card'])

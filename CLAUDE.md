@@ -60,6 +60,7 @@ php artisan schedule:work                           # ⚠️ локально Н
 |---|---|
 | [arch/sync-legacy.md](docs/arch/sync-legacy.md) | ЄДИНИЙ спосіб синхронізації (жива стара БД → нова, лише читання), планувальник, мапери, `legacy_id`, міст «Постачальники» → стара CRM, розділення Client/Supplier/Candidate |
 | [arch/hosting.md](docs/arch/hosting.md) | **Деплой: чекліст і команди**, хостинг, crontab (⚠️ `schedule:run` обов'язковий після переїзду) |
+| [arch/ai-integration.md](docs/arch/ai-integration.md) | Підключення Claude, спільний AI-сервіс і додавання сценарію до модуля ERM |
 | [arch/access-roles-panels.md](docs/arch/access-roles-panels.md) | Ролі, права (Shield), бокова панель, дві панелі (admin/manager), вхід під користувачем |
 | [arch/positions.md](docs/arch/positions.md) | Посади співробітників (незалежні від ролі), меню/панелі за посадою, сторінка «Панелі» |
 | [arch/conventions.md](docs/arch/conventions.md) | Патерни ресурсів, правила переносу зі старої CRM, UX-принципи, шрифти, зображення |
