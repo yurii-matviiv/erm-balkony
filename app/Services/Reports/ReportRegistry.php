@@ -8,6 +8,7 @@ use App\Services\Reports\Types\ManagerConversionReport;
 use App\Services\Reports\Types\ManagerHintsReport;
 use App\Services\Reports\Types\ManagerNewLeadsReport;
 use App\Services\Reports\Types\MissedCallsReport;
+use App\Services\Reports\Types\MorningGreetingReport;
 use App\Services\Reports\Types\RestorationStatusReport;
 
 /** Довідник типів звітів у Telegram (ключ => клас). Ключ зберігається в telegram_reports.type. */
@@ -19,6 +20,7 @@ class ReportRegistry
         'manager_new_leads' => ManagerNewLeadsReport::class,
         'manager_hints' => ManagerHintsReport::class,
         'restoration_status' => RestorationStatusReport::class,
+        'morning_greeting' => MorningGreetingReport::class,
         'missed_calls' => MissedCallsReport::class,
         'call_gclid_share' => CallGclidShareReport::class,
     ];

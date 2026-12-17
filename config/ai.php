@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Ai\Capabilities\LeadBrief;
+use App\Services\Ai\Capabilities\MorningGreetingWriter;
 
 return [
     'enabled' => (bool) env('BTV_AI_ENABLED', false),
@@ -19,5 +20,7 @@ return [
     // The server registers capabilities. Request data cannot select a PHP class or model.
     'capabilities' => [
         'lead.brief' => LeadBrief::class,
+        // Системні (без користувача), лише AiGateway::runSystem: ранкове привітання.
+        'morning.greeting' => MorningGreetingWriter::class,
     ],
 ];

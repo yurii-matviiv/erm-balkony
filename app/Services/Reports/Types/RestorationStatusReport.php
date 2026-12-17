@@ -25,7 +25,8 @@ use Illuminate\Support\Collection;
  * Не беремо Новий (менеджер ще не почала), Скасовано, Нецільовий, Інше місто, Пропущено: там питати про програму рано чи нема сенсу.
  *
  * Повідомлення менеджеру: два. Перше вступ («Вибач, що відволікаю…») з кількістю заявок і проханням, друге список заявок з кнопками.
- * Керівнику: по одному повідомленню на менеджера (кількість і список), без привітання.
+ * Керівнику: розмовний формат (привітання і окреме повідомлення на кожного менеджера).
+ * Кнопки ведуть у СТАРУ CRM, поки менеджери там (CrmLinks); перехід на нову ERM: docs/modules/ai-assistant.md.
  */
 class RestorationStatusReport implements ReportType
 {
@@ -179,6 +180,8 @@ class RestorationStatusReport implements ReportType
             $lines[] = 'Показано '.$shown->count().', та ще '.($leads->count() - $shown->count()).': вони з\'являться після оновлення цих.';
         }
 
+        // Посилання: ЗАРАЗ у СТАРУ CRM (менеджери працюють там), формує CrmLinks. Після переходу на нову ERM змінюється
+        // лише CrmLinks, тут нічого міняти не треба (крім id: тоді замість legacy_id потрібен $l->id). docs/modules/ai-assistant.md
         $keyboard = $shown->map(fn (Lead $l) => [[
             'text' => $l->created_at->format('d.m').' · #'.$l->id.' · '.mb_strimwidth($l->client?->full_name ?? 'Без імені', 0, 24, '…'),
             'url' => CrmLinks::lead((int) ($l->legacy_id ?? $l->id)),
