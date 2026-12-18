@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Models\TelegramReport;
 use App\Models\TelegramReportSend;
 use App\Models\User;
+use App\Services\Reports\Types\MorningGreetingReport;
 use App\Services\Telegram\BotActivity;
 use App\Services\Telegram\TelegramSender;
 use Carbon\CarbonImmutable;
@@ -99,7 +100,9 @@ class ReportDispatcher
                 continue;
             }
 
-            $payload = $type->build($report, $now, $user);
+            $payload = $kind === 'test' && $type instanceof MorningGreetingReport
+                ? $type->buildPreview($report, $now)
+                : $type->build($report, $now, $user);
             if ($payload === null) {
                 $log($user, 'skipped', 'Немає що надсилати');
 

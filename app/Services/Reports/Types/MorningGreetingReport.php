@@ -4,24 +4,22 @@ namespace App\Services\Reports\Types;
 
 use App\Models\TelegramReport;
 use App\Models\User;
-use App\Services\MorningGreeting\MorningGreetingService;
 use App\Services\Reports\ReportType;
 use Carbon\CarbonImmutable;
 use Filament\Forms\Components\Toggle;
 
 /**
- * «Ранкове привітання» (АІ-помічник): ОДНЕ спільне привітання на день, однаковий текст для всіх одержувачів
- * (рішення власника 18.12.2026). Текст пише AI один раз за день (MorningGreetingService), звіт лише читає його.
- * Лише пн–пт: у вихідні (і суботу) привітання немає. Час задається на сторінці «Звіти в Telegram» (за замовчуванням 10:00).
+ * «Ранкове привітання»: ОДИН фіксований текст для всіх одержувачів, пн–пт (рішення власника 18.12.2026).
+ * Без AI, без погоди, без бази: просто привітання. Час задається на сторінці «Звіти в Telegram» (за замовчуванням 10:00).
  * docs/modules/morning-greeting.md
  */
 class MorningGreetingReport implements ReportType
 {
-    public function __construct(private MorningGreetingService $greetings) {}
+    public const TEXT = 'Доброго ранку! ☀️ Сьогодні я буду вам допомагати. Давайте спробуємо разом покращити наші результати! 🚀';
 
     public function label(): string
     {
-        return 'Ранкове привітання для всіх (АІ-помічник)';
+        return 'Ранкове привітання для всіх';
     }
 
     public function optionFields(): array
@@ -35,32 +33,33 @@ class MorningGreetingReport implements ReportType
 
     public function build(TelegramReport $report, CarbonImmutable $now, ?User $user = null): ?array
     {
-        $kyiv = $now->setTimezone('Europe/Kyiv');
-        if ($kyiv->dayOfWeekIso > 5) {
+        // Субота й неділя: привітання немає.
+        if ($now->setTimezone('Europe/Kyiv')->dayOfWeekIso > 5) {
             return null;
         }
 
         // Захист від повторної відправки за київською датою: цьому користувачеві за розкладом сьогодні вже йшло.
-        if ($user && $this->alreadySentToday($report, $user, $kyiv)) {
+        if ($user && $this->alreadySentToday($report, $user, $now->setTimezone('Europe/Kyiv'))) {
             return null;
         }
 
-        $greeting = $this->greetings->forDay($kyiv);
-        $text = $this->greetings->safeText($greeting);
+        return $this->payload($report);
+    }
 
+    /** Тест («Тест мені»): той самий текст, без перевірки вихідних і повтору. */
+    public function buildPreview(TelegramReport $report, CarbonImmutable $now): array
+    {
+        return $this->payload($report);
+    }
+
+    private function payload(TelegramReport $report): array
+    {
         $lines = [];
         if ($report->option('test_header', false)) {
             $lines[] = '🧪 <i>Тест · ранкове привітання</i>';
             $lines[] = '';
         }
-        $lines[] = e($text);
-
-        // Погодну фразу склав PHP з перевірених даних MET Norway (не AI), вона йде як є. Підпис джерела в повідомленні не потрібен (рішення власника 18.12.2026).
-        $phrase = $greeting->facts['weather_phrase'] ?? null;
-        if (is_string($phrase) && $phrase !== '' && ($greeting->facts['attribution'] ?? false) === true) {
-            $lines[] = '';
-            $lines[] = e($phrase);
-        }
+        $lines[] = e(self::TEXT);
 
         return ['text' => implode("\n", $lines), 'keyboard' => [], 'no_tracking' => true];
     }

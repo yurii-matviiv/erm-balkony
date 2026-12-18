@@ -27,7 +27,11 @@ class ReportsPreview extends Command
             $report->options = array_merge((array) $report->options, ['workdays_only' => false]);
         }
         $as = $this->option('as') ? User::findOrFail($this->option('as')) : null;
-        $payload = ReportRegistry::make($report->type)?->build($report, CarbonImmutable::now(), $as);
+        $type = ReportRegistry::make($report->type);
+        $now = CarbonImmutable::now();
+        $payload = $type instanceof \App\Services\Reports\Types\MorningGreetingReport
+            ? $type->buildPreview($report, $now)
+            : $type?->build($report, $now, $as);
 
         if ($payload === null) {
             $this->warn('Для цього працівника звіту немає (нічого надсилати).');
