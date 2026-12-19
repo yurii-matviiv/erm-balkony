@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
-    'legacy_id', 'client_id', 'manager_id', 'source', 'application_type', 'stage', 'status', 'lost_reason', 'legacy_status', 'comment', 'comment_call', 'comment_callback', 'comment_sales_head', 'profile', 'is_restoration_program', 'restoration_status', 'advance_calculation1', 'advance_calculation2', 'advance_calculation3',
+    'legacy_id', 'client_id', 'manager_id', 'source', 'application_type', 'stage', 'status', 'lost_reason', 'legacy_status', 'comment', 'comment_call', 'comment_callback', 'comment_sales_head', 'profile', 'is_restoration_program', 'restoration_status', 'advance_calculation1', 'advance_calculation2', 'advance_calculation3', 'preliminary_cost',
     'site_city', 'site_street', 'auto_address', 'site_house_number', 'site_apartment_number', 'site_floor',
 ])]
 class Lead extends Model
@@ -25,6 +25,8 @@ class Lead extends Model
             'is_restoration_program' => 'integer',
             // NULL, коли програма не «так»; 1–7 — статус по програмі (restorationStatusOptions)
             'restoration_status' => 'integer',
+            // Попередня вартість, грн (NULL = не вказано)
+            'preliminary_cost' => 'integer',
         ];
     }
 

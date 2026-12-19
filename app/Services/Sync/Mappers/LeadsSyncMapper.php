@@ -135,6 +135,7 @@ class LeadsSyncMapper extends AbstractSyncMapper
             ['old' => 'profile, advance_calculation1-3', 'new' => 'profile, advance_calculation1-3', 'note' => 'тип профілю і попередні розрахунки — є в картці ліда старої CRM'],
             ['old' => 'is_restoration_program', 'new' => 'is_restoration_program', 'note' => 'заявка йде по програмі «Відновлення»: пусто = не вказано, 1 = так, 0 = ні'],
             ['old' => 'restoration_status', 'new' => 'restoration_status', 'note' => 'статус заявки по програмі «Відновлення» (1–7), лише коли програма = 1; у старій БД до розділення полів статус був у is_restoration_program — такі рядки приводяться до нового вигляду'],
+            ['old' => 'preliminary_cost', 'new' => 'preliminary_cost', 'note' => 'попередня вартість заявки, грн (вартість попереднього розрахунку, озвученого клієнту); пусто = не вказано. Якщо колонки ще немає в старій БД — переноситься як пусто'],
             ['old' => 'comment_call', 'new' => 'comment_call', 'note' => '"Що планую робити далі"'],
             ['old' => 'comment_sales_head', 'new' => 'comment_sales_head', 'note' => '"Звернути увагу!"'],
             ['old' => 'address', 'new' => 'site_street', 'note' => 'стара система зберігала повну адресу одним рядком — переноситься в site_street як є; менеджер може розбити на окремі поля вручну'],
@@ -233,6 +234,9 @@ class LeadsSyncMapper extends AbstractSyncMapper
             'advance_calculation1' => ! empty($oldRow['advance_calculation1']) ? $oldRow['advance_calculation1'] : null,
             'advance_calculation2' => ! empty($oldRow['advance_calculation2']) ? $oldRow['advance_calculation2'] : null,
             'advance_calculation3' => ! empty($oldRow['advance_calculation3']) ? $oldRow['advance_calculation3'] : null,
+            // Попередня вартість, грн (старої колонки на хостингу може ще не бути → пусто).
+            'preliminary_cost' => isset($oldRow['preliminary_cost']) && is_numeric($oldRow['preliminary_cost']) && (int) $oldRow['preliminary_cost'] > 0
+                ? (int) $oldRow['preliminary_cost'] : null,
             'comment_call' => ! empty($oldRow['comment_call']) ? $oldRow['comment_call'] : null,
             'comment_sales_head' => ! empty($oldRow['comment_sales_head']) ? $oldRow['comment_sales_head'] : null,
             // Old system stored the full site address as one string — we

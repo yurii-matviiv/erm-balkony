@@ -430,6 +430,17 @@ class EditLead extends EditRecord
                         ->lazy()
                         ->disabled(fn (): bool => ! $this->canEditSalesHeadComment()),
 
+                    TextInput::make('preliminary_cost')
+                        ->label('Попередня вартість')
+                        ->helperText('Вартість попереднього розрахунку, який ви озвучили чи надіслали клієнту.')
+                        ->suffix('грн')
+                        ->mask(\Filament\Support\RawJs::make("\$money(\$input, '.', ' ', 0)"))
+                        ->stripCharacters(' ')
+                        ->rules(['nullable', 'integer', 'min:0', 'max:9999999'])
+                        ->extraInputAttributes(['maxlength' => 9, 'inputmode' => 'numeric'])
+                        ->extraFieldWrapperAttributes(['style' => 'max-width: 16rem;'])
+                        ->lazy(),
+
                     Textarea::make('comment_call')
                         ->label('Що планую робити далі')
                         ->placeholder('обов\'язково для заповнення! Вкажіть, що будемо робити, та коли')
