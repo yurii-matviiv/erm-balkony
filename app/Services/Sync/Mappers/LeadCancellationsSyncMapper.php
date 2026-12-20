@@ -47,7 +47,7 @@ class LeadCancellationsSyncMapper extends AbstractSyncMapper
             ['old' => 'competitor_cost', 'new' => 'competitor_cost', 'note' => 'вартість у конкурента, грн (лише для причини «Дорожче»)'],
             ['old' => 'competitor_name', 'new' => 'competitor_name', 'note' => 'назва конкурента, необов\'язково'],
             ['old' => 'user_id', 'new' => 'user_id', 'note' => 'менеджер, який скасував; через users.legacy_id'],
-            ['old' => 'applied', 'new' => 'applied', 'note' => '1 — заявку скасовано з цією причиною; 0 — причину вказано, але статус ще не змінено'],
+            ['old' => 'client_days', 'new' => 'client_days', 'note' => 'за скільки днів клієнт хотів виконання (причина «Не влаштували терміни»)'],
             ['old' => 'created_at', 'new' => 'created_at', 'note' => 'коли вказано причину'],
         ];
     }
@@ -98,7 +98,7 @@ class LeadCancellationsSyncMapper extends AbstractSyncMapper
             'competitor_cost' => ! empty($oldRow['competitor_cost']) ? (int) $oldRow['competitor_cost'] : null,
             'competitor_name' => ! empty($oldRow['competitor_name']) ? $oldRow['competitor_name'] : null,
             'user_id' => ! empty($oldRow['user_id']) ? DB::table('users')->where('legacy_id', $oldRow['user_id'])->value('id') : null,
-            'applied' => (bool) ($oldRow['applied'] ?? false),
+            'client_days' => ! empty($oldRow['client_days']) ? (int) $oldRow['client_days'] : null,
             'created_at' => $oldRow['created_at'] ?? now(),
             'updated_at' => now(),
         ];

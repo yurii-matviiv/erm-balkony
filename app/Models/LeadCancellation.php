@@ -8,9 +8,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Причина скасування заявки (таблиця lead_cancellations, та сама назва й колонки, що в старій CRM).
- * Рядок applied = true — заявку скасовано з цією причиною.
+ * client_days — за скільки днів клієнт хотів виконання (для причини «Не влаштували терміни»).
  */
-#[Fillable(['legacy_id', 'lead_id', 'reason', 'competitor_cost', 'competitor_name', 'user_id', 'applied'])]
+#[Fillable(['legacy_id', 'lead_id', 'reason', 'competitor_cost', 'competitor_name', 'user_id', 'client_days'])]
 class LeadCancellation extends Model
 {
     /** @return array<string, mixed> */
@@ -18,7 +18,7 @@ class LeadCancellation extends Model
     {
         return [
             'competitor_cost' => 'integer',
-            'applied' => 'boolean',
+            'client_days' => 'integer',
         ];
     }
 

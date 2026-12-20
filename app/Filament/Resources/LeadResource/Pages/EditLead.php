@@ -431,7 +431,7 @@ class EditLead extends EditRecord
                         ->disabled(fn (): bool => ! $this->canEditSalesHeadComment()),
 
                     \Filament\Schemas\Components\Text::make(function (?Lead $record): string {
-                        $c = $record?->cancellations()->where('applied', true)->latest('id')->first();
+                        $c = $record?->legacy_status === 'canceled' ? $record->cancellations()->latest('id')->first() : null;
 
                         if (! $c) {
                             return '';
@@ -449,9 +449,13 @@ class EditLead extends EditRecord
                             }
                         }
 
+                        if ($c->client_days) {
+                            $text .= '. Клієнт хотів виконання за '.$c->client_days.' дн.';
+                        }
+
                         return $text.'.';
                     })
-                        ->visible(fn (?Lead $record): bool => (bool) $record?->cancellations()->where('applied', true)->exists()),
+                        ->visible(fn (?Lead $record): bool => $record?->legacy_status === 'canceled' && $record->cancellations()->exists()),
 
                     TextInput::make('preliminary_cost')
                         ->label('Попередня вартість')
