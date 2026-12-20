@@ -60,6 +60,12 @@ class Lead extends Model
         return $this->hasOne(LeadMarketingData::class);
     }
 
+    /** Причини скасування заявки (таблиця lead_cancellations, синхронізується зі старої CRM). */
+    public function cancellations(): HasMany
+    {
+        return $this->hasMany(LeadCancellation::class);
+    }
+
     public function calls(): HasMany
     {
         return $this->hasMany(LeadCall::class);

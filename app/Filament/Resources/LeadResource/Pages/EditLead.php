@@ -430,6 +430,29 @@ class EditLead extends EditRecord
                         ->lazy()
                         ->disabled(fn (): bool => ! $this->canEditSalesHeadComment()),
 
+                    \Filament\Schemas\Components\Text::make(function (?Lead $record): string {
+                        $c = $record?->cancellations()->where('applied', true)->latest('id')->first();
+
+                        if (! $c) {
+                            return '';
+                        }
+
+                        $text = 'Причина скасування: '.$c->reasonLabel();
+                        if ($c->competitor_cost) {
+                            $text .= '. Вартість у конкурента: '.number_format($c->competitor_cost, 0, '', ' ').' грн';
+                            if ($record->preliminary_cost) {
+                                $diff = $record->preliminary_cost - $c->competitor_cost;
+                                $text .= ' (наша '.number_format($record->preliminary_cost, 0, '', ' ').' грн, різниця '.number_format($diff, 0, '', ' ').' грн)';
+                            }
+                            if ($c->competitor_name) {
+                                $text .= ', '.$c->competitor_name;
+                            }
+                        }
+
+                        return $text.'.';
+                    })
+                        ->visible(fn (?Lead $record): bool => (bool) $record?->cancellations()->where('applied', true)->exists()),
+
                     TextInput::make('preliminary_cost')
                         ->label('Попередня вартість')
                         ->helperText('Вартість попереднього розрахунку, який ви озвучили чи надіслали клієнту.')
