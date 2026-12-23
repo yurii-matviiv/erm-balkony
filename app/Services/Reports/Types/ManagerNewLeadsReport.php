@@ -38,8 +38,8 @@ class ManagerNewLeadsReport implements ReportType
             return null;
         }
 
-        // Керівник просить звіт з бота: заявки «Новий» усіх менеджерів, окреме повідомлення на менеджера.
-        if ($report->option('scope') === 'all') {
+        // Керівник (за розкладом і за запитом з бота): заявки «Новий» усіх менеджерів, окреме повідомлення на менеджера.
+        if ($report->option('scope') === 'all' || $user->hasAnyRole(['super_admin', 'Керівник компанії', 'Керівник відділу продажу'])) {
             return $this->buildForAll((int) $report->option('days', 10), $now);
         }
 

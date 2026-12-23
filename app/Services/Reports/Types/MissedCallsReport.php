@@ -50,8 +50,8 @@ class MissedCallsReport implements ReportType
             }
         }
 
-        // Керівник просить звіт з бота: бачить пропущені всіх менеджерів, згруповані по менеджеру, і спільні окремо.
-        if ($report->option('scope') === 'all') {
+        // Керівник (за розкладом і за запитом з бота): пропущені всіх менеджерів, згруповані по менеджеру, і спільні окремо.
+        if ($report->option('scope') === 'all' || $user->hasAnyRole(['super_admin', 'Керівник компанії', 'Керівник відділу продажу'])) {
             return $this->buildForAll($kyiv);
         }
 
