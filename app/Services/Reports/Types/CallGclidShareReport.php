@@ -47,6 +47,7 @@ class CallGclidShareReport implements ReportType
         $changeRaw = $report->option('change_date');
         $change = $changeRaw ? CarbonImmutable::parse((string) $changeRaw, self::TZ)->startOfDay() : null;
         $from = $change && $change->lt($today) ? $change : $today;
+        $from = $from->max($today->subDays((int) config('telegram.reports_max_days', 90)));
 
         $incoming = $this->incoming($from, $now);
         $ct = $this->callTracking->calls($from, $now);
@@ -90,8 +91,8 @@ class CallGclidShareReport implements ReportType
         ];
 
         if ($change && $change->lte($today)) {
-            [$sAll, $sG] = $count($change);
-            $lines[] = '• З дня змін (з '.$change->format('d.m').'): '.$this->pct($sG, $sAll, $base);
+            [$sAll, $sG] = $count($change->max($from));
+            $lines[] = '• З дня змін (з '.$change->max($from)->format('d.m').'): '.$this->pct($sG, $sAll, $base);
         } else {
             $lines[] = $change
                 ? '• З дня змін: рахуємо з '.$change->format('d.m').' (перший повний день після змін)'

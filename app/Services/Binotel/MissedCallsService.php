@@ -141,8 +141,10 @@ class MissedCallsService
             }
             $client = $this->findClient($item['key']);
             $item['client'] = $client;
-            $item['lead'] = $client ? Lead::where('client_id', $client->id)->orderByDesc('id')->first() : null;
-            $item['order'] = $client ? Order::where('client_id', $client->id)->orderByDesc('id')->first() : null;
+            // Лише заявки й замовлення за останні reports_max_days: старі не визначають менеджера.
+            $since = now()->subDays((int) config('telegram.reports_max_days', 90));
+            $item['lead'] = $client ? Lead::where('client_id', $client->id)->where('created_at', '>=', $since)->orderByDesc('id')->first() : null;
+            $item['order'] = $client ? Order::where('client_id', $client->id)->where('created_at', '>=', $since)->orderByDesc('id')->first() : null;
             $out[] = $item;
         }
 
@@ -185,7 +187,8 @@ class MissedCallsService
     /** Відповідальний менеджер дзвінка: із замовлення, інакше із заявки, інакше null. */
     public function managerOf(array $item): ?User
     {
-        return $item['order']?->manager ?? $item['lead']?->manager;
+        // Неактивний працівник не відповідальний: такий дзвінок спільний.
+        return collect([$item['order']?->manager, $item['lead']?->manager])->first(fn (?User $m) => (bool) $m?->is_active);
     }
 
     /**
@@ -230,7 +233,7 @@ class MissedCallsService
                     $lines[] = '📦 <b>Замовлення:</b> <a href="'.$e($panel === 'legacy' ? CrmLinks::order((int) ($i['order']->legacy_id ?? $i['order']->id)) : "$base/orders/{$i['order']->id}/edit").'">№'.$i['order']->id.'</a>, '.$e($this->orderStage($i['order']));
                 }
             } elseif ($client) {
-                $lines[] = '✅ <b>Клієнт є в CRM</b>, заявок немає';
+                $lines[] = '✅ <b>Клієнт є в CRM</b>, заявок за '.(int) config('telegram.reports_max_days', 90).' днів немає';
             } else {
                 $lines[] = '❌ <b>Не внесений у CRM</b>';
             }

@@ -90,7 +90,7 @@ class ManagerNewLeadsReport implements ReportType
             ->where('created_at', '>=', $now->subDays($days))
             ->orderBy('created_at')
             ->get()
-            ->groupBy(fn (Lead $l) => $l->manager_id ?? 0)
+            ->groupBy(fn (Lead $l) => $l->manager?->is_active ? $l->manager_id : 0)
             ->sortKeysUsing(fn ($a, $b) => ($a === 0) <=> ($b === 0));
 
         $messages = [];

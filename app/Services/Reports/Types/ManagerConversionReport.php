@@ -44,10 +44,10 @@ class ManagerConversionReport implements ReportType
             return null;
         }
 
-        $names = User::whereIn('id', $ids)->pluck('name', 'id')->map(fn ($n) => explode(' ', trim((string) $n))[0])->all();
+        $names = User::whereIn('id', $ids)->where('is_active', true)->pluck('name', 'id')->map(fn ($n) => explode(' ', trim((string) $n))[0])->all();
 
         $rows = [];
-        foreach ($ids as $id) {
+        foreach (array_keys($names) as $id) {
             $rows[] = ['name' => $names[$id] ?? '#'.$id, 'cur' => $cur[$id] ?? [0, 0], 'prev' => $prev[$id] ?? [0, 0]];
         }
         usort($rows, fn ($a, $b) => $this->pct($b['cur']) <=> $this->pct($a['cur']));

@@ -39,7 +39,8 @@ class ConversionReport
             ->where('updated_at', '>=', $from)->where('updated_at', '<', $to)
             ->count();
 
-        $pending = ConversionOutbox::query()->where('status', ConversionOutbox::STATUS_PENDING);
+        $oldest = now()->subDays((int) config('telegram.reports_max_days', 90));
+        $pending = ConversionOutbox::query()->where('status', ConversionOutbox::STATUS_PENDING)->where('created_at', '>=', $oldest);
         $waitingGclid = (clone $pending)->where('gclid_deadline_at', '>', now())->count();
 
         $failedOpen = ConversionOutbox::query()
@@ -56,13 +57,14 @@ class ConversionReport
             ->whereIn('stage', Lead::PRE_QUALIFIED_STAGES)
             ->where('created_at', '>=', now()->subDays($newDays));
         $unaccepted = (clone $hanging)->whereNull('manager_id')->orderBy('id')->pluck('id');
-        $acceptedNew = (clone $hanging)->whereNotNull('manager_id')->orderBy('created_at')->with('manager:id,name,last_name')->get(['id', 'legacy_id', 'created_at', 'manager_id']);
+        $acceptedNew = (clone $hanging)->whereNotNull('manager_id')->orderBy('created_at')->with('manager:id,name,last_name,is_active')->get(['id', 'legacy_id', 'created_at', 'manager_id']);
         // «Прийняті, але статус не змінено» по менеджерах: прізвище => кількість (більше зверху).
         $acceptedByManager = $acceptedNew->groupBy(fn (Lead $l) => $this->surname($l->manager))->map->count()->sortDesc()->all();
 
         $stuck = $live ? ConversionOutbox::query()
             ->where('status', ConversionOutbox::STATUS_SENT)
             ->where('sent_at', '<', now()->subHours(3))
+            ->where('sent_at', '>=', $oldest)
             ->count() : 0;
 
         return [
@@ -204,7 +206,7 @@ class ConversionReport
     /** Прізвище менеджера для повідомлення (в БД прізвище або окремо, або першим словом у name). */
     private function surname(?\App\Models\User $user): string
     {
-        if (! $user) {
+        if (! $user?->is_active) {
             return 'без менеджера';
         }
         $last = trim((string) $user->last_name);

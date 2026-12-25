@@ -493,7 +493,7 @@ class ManagerHintsReport implements ReportType
     {
         return Lead::query()
             ->with(['client', 'manager'])
-            ->whereNotNull('manager_id')
+            ->whereHas('manager', fn ($q) => $q->where('is_active', true))
             ->whereDoesntHave('serviceTypes', fn ($q) => $q->whereIn('name', self::IGNORED_SERVICE_TYPES));
     }
 
