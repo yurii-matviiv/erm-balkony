@@ -83,10 +83,45 @@ class ViewSupplier extends ViewRecord implements HasTable
     public function content(Schema $schema): Schema
     {
         return $schema->components([
+            SchemaView::make('filament.resources.supplier-resource.components.supplier-indicators'),
             SchemaView::make('filament.resources.supplier-resource.components.supplier-tabs'),
             $this->getInfolistContentComponent()->visible(fn (): bool => $this->activeTab === 'info'),
             EmbeddedTable::make()->visible(fn (): bool => $this->activeTab !== 'info'),
         ]);
+    }
+
+    /** Показники над вкладками: баланс і оборот за 30 днів та за рік. */
+    public function indicators(): array
+    {
+        $balance = $this->supplierBalance();
+        $month = $this->turnover(today()->subDays(30));
+        $year = $this->turnover(today()->subYear());
+
+        return [
+            ['label' => 'Баланс у постачальника', 'value' => self::money($balance), 'sub' => 'гроші, які зараз у нього на рахунку', 'icon' => 'heroicon-o-wallet', 'main' => true],
+            ['label' => 'Оборот за 30 днів', 'value' => self::money($month['sum']), 'sub' => 'оплат: '.$month['count'], 'icon' => 'heroicon-o-calendar', 'main' => false],
+            ['label' => 'Оборот за рік', 'value' => self::money($year['sum']), 'sub' => 'оплат: '.$year['count'], 'icon' => 'heroicon-o-chart-bar', 'main' => false],
+        ];
+    }
+
+    /**
+     * Скільки ми провели через постачальника з указаної дати: оплати йому (без скасованих).
+     * «Клієнт → постачальнику» сюди не входить: ці гроші порахуються, коли ними оплатять замовлення.
+     *
+     * @return array{sum: float, count: int}
+     */
+    private function turnover(\DateTimeInterface $from): array
+    {
+        $row = OrderPayment::query()
+            ->where('supplier_id', $this->getRecord()->getKey())
+            ->where('payer_type', 'supplier')
+            ->where('direction', 'outgo')
+            ->where('status', '!=', 'canceled')
+            ->whereDate('paid_at', '>=', $from)
+            ->selectRaw('COALESCE(SUM(amount), 0) AS total, COUNT(*) AS cnt')
+            ->first();
+
+        return ['sum' => (float) $row->total, 'count' => (int) $row->cnt];
     }
 
     public function table(Table $table): Table
