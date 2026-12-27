@@ -73,9 +73,9 @@ class OrderPaymentsSyncMapper extends AbstractSyncMapper
             ['old' => 'order_id', 'new' => 'order_id', 'note' => 'переводиться через orders.legacy_id; якщо замовлення не знайдено — рядок пропускається'],
             ['old' => 'type', 'new' => 'direction', 'note' => 'income/outgo — перейменовано, щоб не конфліктувати з Laravel reserved words'],
             ['old' => 'user_type', 'new' => 'payer_type', 'note' => 'client/supplier/installer/gauger/expense/office'],
-            ['old' => 'user_id_by_type (supplier)', 'new' => 'supplier_id', 'note' => 'лише для user_type=supplier; через suppliers.legacy_id (для звіту «Оборот постачальників»)'],
+            ['old' => 'user_id_by_type (supplier)', 'new' => 'supplier_id', 'note' => 'для user_type=supplier та способів to_supplier/from_balance; через suppliers.legacy_id (для звіту «Оборот постачальників»)'],
             ['old' => 'user_id_by_type (resolved)', 'new' => 'payer_name', 'note' => 'ім\'я клієнта/постачальника/монтажника — визначається при синку, зберігається як рядок'],
-            ['old' => 'method', 'new' => 'payment_method', 'note' => 'cash/cashless/card/courier/installer'],
+            ['old' => 'method', 'new' => 'payment_method', 'note' => 'cash/cashless/card/courier/installer/to_supplier/from_balance'],
             ['old' => 'amount', 'new' => 'amount', 'note' => 'копіюється як є'],
             ['old' => 'status', 'new' => 'status', 'note' => 'received/sent/pending'],
             ['old' => 'category', 'new' => 'category', 'note' => 'salary / order / office / null — для майбутнього модуля Зарплата'],
@@ -104,7 +104,13 @@ class OrderPaymentsSyncMapper extends AbstractSyncMapper
         // delete: the audit trail stays visible and re-linkable by hand.
         $annulled = $orderId === null;
 
-        $payerName = $this->resolvePayerName(
+        // Баланс у постачальника: в обох способах user_id_by_type — це suppliers.id.
+        // У «Клієнт → постачальнику» user_type = client, тож ім'я клієнта беремо із замовлення (нижче),
+        // інакше за номером постачальника підставився б випадковий клієнт.
+        $method = (string) ($oldRow['method'] ?? '');
+        $viaBalance = in_array($method, ['to_supplier', 'from_balance'], true);
+
+        $payerName = $method === 'to_supplier' ? null : $this->resolvePayerName(
             (string) ($oldRow['user_type'] ?? ''),
             (int) ($oldRow['user_id_by_type'] ?? 0),
         );
@@ -140,7 +146,7 @@ class OrderPaymentsSyncMapper extends AbstractSyncMapper
             'payer_type'           => $oldRow['user_type'] ?? '',
             'payer_name'           => $payerName,
             // Явний зв'язок із постачальником: старий user_id_by_type = suppliers.id = наш legacy_id.
-            'supplier_id'          => (($oldRow['user_type'] ?? '') === 'supplier' && (int) ($oldRow['user_id_by_type'] ?? 0) > 0)
+            'supplier_id'          => ((($oldRow['user_type'] ?? '') === 'supplier' || $viaBalance) && (int) ($oldRow['user_id_by_type'] ?? 0) > 0)
                 ? DB::table('suppliers')->where('legacy_id', (int) $oldRow['user_id_by_type'])->value('id')
                 : null,
             'payment_method'       => $oldRow['method'] ?? null,
@@ -154,7 +160,8 @@ class OrderPaymentsSyncMapper extends AbstractSyncMapper
             'received_at'          => $this->sanitizeDate($oldRow['date_receiving'] ?? null),
             'privatbank_num'       => $oldRow['privatbank_num'] ?: null,
             'fop_account_legacy_id'=> $oldRow['fop_account'] ?: null,
-            'fop_account_id'       => $this->resolveFopAccountId($oldRow, $orderId),
+            // Гроші балансу постачальника не проходять через наші ФОП-рахунки.
+            'fop_account_id'       => $viaBalance ? null : $this->resolveFopAccountId($oldRow, $orderId),
             'created_at'           => $this->sanitizeDate($oldRow['date_create'] ?? null) ?? now(),
             'updated_at'           => now(),
         ];
@@ -298,7 +305,7 @@ class OrderPaymentsSyncMapper extends AbstractSyncMapper
         $cleanPayer = $payerType === 'client'
             || (in_array($payerType, ['supplier', 'installer', 'gauger'], true) && $payerName !== null);
 
-        $cleanMethod = in_array($method, ['cash', 'cashless', 'card', 'courier', 'installer'], true);
+        $cleanMethod = in_array($method, ['cash', 'cashless', 'card', 'courier', 'installer', 'to_supplier', 'from_balance'], true);
 
         if ($cleanPayer && $cleanMethod) {
             return 'classified';

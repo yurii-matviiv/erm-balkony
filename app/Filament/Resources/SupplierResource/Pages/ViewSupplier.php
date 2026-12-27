@@ -2,19 +2,35 @@
 
 namespace App\Filament\Resources\SupplierResource\Pages;
 
+use App\Filament\Concerns\PersistsPageState;
+use App\Filament\Resources\OrderResource;
+use App\Filament\Resources\OrderResource\Pages\EditOrder;
 use App\Filament\Resources\SupplierResource;
+use App\Models\Order;
+use App\Models\OrderPayment;
 use App\Models\Supplier;
 use App\Services\Sync\LegacySupplierBridge;
 use App\Support\Phone;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\View as SchemaView;
+use Filament\Schemas\Schema;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Validator;
 
 /**
+ * Вкладки (як у старій CRM): «Інформація» (картка), «Замовлення», «Баланс», «Розрахунки».
+ * Три останні — одна таблиця Filament, вміст якої залежить від вкладки.
+ *
  * Картка постачальника (замість модального вікна): усі поля показані як звичайний
  * текст з іконками, а по кліку на значення воно стає полем вводу прямо на місці.
  * Зберігається одразу, як тільки закінчили вводити (див. components/inline-edit.blade.php).
@@ -22,9 +38,199 @@ use Illuminate\Support\Facades\Validator;
  * Контакти й платіжні профілі — блоки на цій же сторінці; додати/видалити — через
  * стандартні дії Filament (з підтвердженням для видалення).
  */
-class ViewSupplier extends ViewRecord
+class ViewSupplier extends ViewRecord implements HasTable
 {
+    use InteractsWithTable;
+    use PersistsPageState;
+
     protected static string $resource = SupplierResource::class;
+
+    public const TABS = [
+        'info'     => 'Інформація',
+        'orders'   => 'Замовлення',
+        'balance'  => 'Баланс',
+        'payments' => 'Розрахунки',
+    ];
+
+    /** Способи оплати, які змінюють баланс у постачальника. */
+    private const BALANCE_METHODS = ['to_supplier', 'from_balance'];
+
+    public string $activeTab = 'info';
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        $this->restorePageState();
+    }
+
+    protected function persistedState(): array
+    {
+        return ['activeTab' => array_keys(self::TABS)];
+    }
+
+    public function setTab(string $tab): void
+    {
+        if (! array_key_exists($tab, self::TABS)) {
+            return;
+        }
+
+        $this->activeTab = $tab;
+        $this->tableSort = null;
+        $this->resetTable();
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([
+            SchemaView::make('filament.resources.supplier-resource.components.supplier-tabs'),
+            $this->getInfolistContentComponent()->visible(fn (): bool => $this->activeTab === 'info'),
+            EmbeddedTable::make()->visible(fn (): bool => $this->activeTab !== 'info'),
+        ]);
+    }
+
+    public function table(Table $table): Table
+    {
+        $table = match ($this->activeTab) {
+            'balance'  => $this->balanceTable($table),
+            'payments' => $this->paymentsTable($table),
+            default    => $this->ordersTable($table),
+        };
+
+        return $table->paginated([25, 50, 100])->defaultPaginationPageOption(25);
+    }
+
+    private function ordersTable(Table $table): Table
+    {
+        $supplierId = $this->getRecord()->getKey();
+
+        return $table
+            ->query(fn (): Builder => Order::query()
+                ->where('supplier_id', $supplierId)
+                // Скільки по замовленню заплатили саме цьому постачальнику.
+                ->withSum(['payments as paid_to_supplier' => fn (Builder $q) => $q
+                    ->where('supplier_id', $supplierId)
+                    ->where('payer_type', 'supplier')
+                    ->where('direction', 'outgo')
+                    ->where('status', '!=', 'canceled')], 'amount'))
+            ->columns([
+                self::orderColumn('id'),
+                TextColumn::make('contract_number')->label('Договір №')->placeholder('—'),
+                TextColumn::make('readiness_date')->label('Дата готовності')->date('d.m.Y')->placeholder('—'),
+                self::moneyColumn('paid_to_supplier', 'Оплачено, ₴'),
+                self::moneyColumn('gazda_price', 'Гарза, ₴'),
+                TextColumn::make('address')->label('Адреса')->wrap()->placeholder('—'),
+            ])
+            ->defaultSort('id', 'desc')
+            ->emptyStateHeading('Замовлень ще немає');
+    }
+
+    private function balanceTable(Table $table): Table
+    {
+        return $table
+            ->heading('Баланс у постачальника: '.self::money($this->supplierBalance()).' грн')
+            ->query(fn (): Builder => $this->paymentsQuery()
+                ->whereIn('payment_method', self::BALANCE_METHODS)
+                ->where('status', 'received'))
+            ->columns([
+                TextColumn::make('paid_at')->label('Дата')->date('d.m.Y')->placeholder('—'),
+                TextColumn::make('payment_method')
+                    ->label('Операція')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => $state === 'to_supplier' ? 'Клієнт заплатив' : 'Оплата з балансу')
+                    ->color(fn (string $state): string => $state === 'to_supplier' ? 'success' : 'danger'),
+                self::orderColumn('order_id'),
+                TextColumn::make('order.contract_number')->label('Договір №')->placeholder('—'),
+                TextColumn::make('amount')
+                    ->label('Сума, ₴')
+                    ->alignEnd()
+                    ->weight('bold')
+                    ->formatStateUsing(fn (OrderPayment $record): string => ($record->payment_method === 'to_supplier' ? '+' : '−').self::money((float) $record->amount))
+                    ->color(fn (OrderPayment $record): string => $record->payment_method === 'to_supplier' ? 'success' : 'danger'),
+                TextColumn::make('creator.name')->label('Хто вніс')->placeholder('—'),
+                TextColumn::make('comment')->label('Коментар')->wrap()->placeholder('—'),
+            ])
+            ->defaultSort(fn (Builder $query): Builder => $query->orderByDesc('paid_at')->orderByDesc('id'))
+            ->emptyStateHeading('Оплат ще немає')
+            ->emptyStateDescription('Тут з\'являться оплати «Клієнт → постачальнику» та «З балансу постачальника».');
+    }
+
+    private function paymentsTable(Table $table): Table
+    {
+        return $table
+            ->query(fn (): Builder => $this->paymentsQuery())
+            ->columns([
+                self::orderColumn('order_id'),
+                TextColumn::make('direction')
+                    ->label('Тип')
+                    ->formatStateUsing(fn (string $state): string => OrderPayment::directionOptions()[$state] ?? $state),
+                TextColumn::make('paid_at')->label('Відправка')->date('d.m.Y')->placeholder('—'),
+                TextColumn::make('received_at')->label('Отримання')->date('d.m.Y')->placeholder('—'),
+                TextColumn::make('payment_method')
+                    ->label('Метод')
+                    ->formatStateUsing(fn (string $state): string => OrderPayment::paymentMethodOptions()[$state] ?? $state)
+                    ->placeholder('—'),
+                self::moneyColumn('amount', 'Сума, ₴'),
+                TextColumn::make('status')
+                    ->label('Статус')
+                    ->badge()
+                    ->formatStateUsing(fn (string $state): string => OrderPayment::statusOptions()[$state] ?? ($state === 'canceled' ? 'Скасовано' : $state))
+                    ->color(fn (string $state): string => match ($state) {
+                        'received' => 'success',
+                        'sent', 'pending' => 'warning',
+                        default => 'gray',
+                    }),
+            ])
+            ->defaultSort(fn (Builder $query): Builder => $query->orderByDesc('paid_at')->orderByDesc('id'))
+            ->emptyStateHeading('Розрахунків ще немає');
+    }
+
+    /** Усі оплати, пов'язані з цим постачальником. */
+    private function paymentsQuery(): Builder
+    {
+        return OrderPayment::query()
+            ->where('supplier_id', $this->getRecord()->getKey())
+            ->with(['order', 'creator']);
+    }
+
+    /** Що клієнти заплатили постачальнику напряму, мінус оплати замовлень з балансу. */
+    private function supplierBalance(): float
+    {
+        return round((float) OrderPayment::query()
+            ->where('supplier_id', $this->getRecord()->getKey())
+            ->whereIn('payment_method', self::BALANCE_METHODS)
+            ->where('status', 'received')
+            ->selectRaw("COALESCE(SUM(CASE WHEN payment_method = 'to_supplier' THEN amount ELSE -amount END), 0) AS total")
+            ->value('total'), 2);
+    }
+
+    /** Номер замовлення; клік відкриває замовлення (якщо є право). */
+    private static function orderColumn(string $name): TextColumn
+    {
+        return TextColumn::make($name)
+            ->label('Замовлення')
+            ->color('primary')
+            ->placeholder('—')
+            ->url(function ($record): ?string {
+                $order = $record instanceof Order ? $record : $record->order;
+
+                return $order && OrderResource::canEdit($order) ? EditOrder::getUrl(['record' => $order]) : null;
+            });
+    }
+
+    private static function moneyColumn(string $name, string $label): TextColumn
+    {
+        return TextColumn::make($name)
+            ->label($label)
+            ->alignEnd()
+            ->formatStateUsing(fn ($state): string => self::money((float) $state))
+            ->placeholder('—');
+    }
+
+    private static function money(float $value): string
+    {
+        return number_format($value, 2, ',', ' ');
+    }
 
     public function getTitle(): string|\Illuminate\Contracts\Support\Htmlable
     {

@@ -9,6 +9,7 @@
         margin: 0;
         max-width: none;
         overflow-x: auto;
+        scrollbar-width: none;             /* margin-bottom:-1px gave stray scroll arrows */
         background: transparent;
         border-radius: 0;
         box-shadow: none;

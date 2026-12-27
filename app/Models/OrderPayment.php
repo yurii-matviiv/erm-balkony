@@ -77,6 +77,8 @@ class OrderPayment extends Model
             'card'      => 'Картка',
             'courier'   => 'Кур\'єр',
             'installer' => 'Монтажником',
+            'to_supplier'  => 'Клієнт → постачальнику',
+            'from_balance' => 'З балансу постачальника',
         ];
     }
 
