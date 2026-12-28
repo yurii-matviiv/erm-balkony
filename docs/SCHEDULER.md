@@ -31,6 +31,7 @@ cron (раз на хвилину)  →  php artisan schedule:run  →  routes/co
 | `audience:run` | щодня 03:22 | Customer Match |
 | `ads:sync-stats` | щодня 04:10 | статистика Google Ads |
 | `reminders:dispatch` | щохвилини | push-нагадування менеджерам, у т.ч. про заміри (див. нижче) |
+| `monobank:sync` | щохвилини | залишки й операції Monobank (лише читання); без ключів виходить одразу |
 
 ## Як додати нове завдання
 

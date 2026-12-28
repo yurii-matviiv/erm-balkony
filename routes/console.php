@@ -130,3 +130,11 @@ Schedule::command('telegram:poll')
     ->everyMinute()
     ->withoutOverlapping()
     ->runInBackground();
+
+/*
+ * Monobank: залишки й операції ФОПів (лише читання). Без ключів завершується одразу; банк дозволяє 1 запит на хвилину.
+ */
+Schedule::command('monobank:sync')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->runInBackground();
