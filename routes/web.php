@@ -228,6 +228,11 @@ Route::get('/api/legacy/telegram-status', \App\Http\Controllers\LegacyTelegramSt
     ->middleware('throttle:120,1')
     ->name('legacy.telegram-status');
 
+// ── Стара CRM читає зарахування еквайрингу Monobank (лише читання, той самий ключ X-Api-Key) ──
+Route::get('/api/legacy/monobank-acquiring', \App\Http\Controllers\LegacyMonobankAcquiringController::class)
+    ->middleware('throttle:120,1')
+    ->name('legacy.monobank-acquiring');
+
 // ── Вебхук бота «Помічник БТВ» (Telegram → ERM, секрет у заголовку; без CSRF, див. bootstrap/app.php) ──
 Route::post('/api/telegram/tasks-webhook', \App\Http\Controllers\TelegramTasksWebhookController::class)
     ->middleware('throttle:600,1')
